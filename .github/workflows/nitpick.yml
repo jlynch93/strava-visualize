@@ -102,11 +102,17 @@ jobs:
       # nitpick trusts (NITPICK_USER_CONFIG). Two reasons it lives here:
       # - nitpick refuses a private or plain-HTTP base_url from the repository's
       #   own .nitpick.yaml, since a pull request could edit it;
-      # - small local hardware needs small requests: only the changed lines
-      #   (not whole files, which for public/script.js is ~55k tokens), no
-      #   imported definitions, and one file per call within ~6k tokens, one
-      #   call at a time (a small machine only queues parallel ones), so a
-      #   request fits an 8k context and answers in minutes.
+      # - the limits belong to the model at home. It has room for large
+      #   requests, but the house uses it too: two files per batch and one
+      #   batch at a time means two calls at once (a general and a security
+      #   reviewer), which leaves two of its four slots free. Changed lines
+      #   plus the definitions they use are sent; whole files are not
+      #   (public/script.js alone is ~55k tokens), the reviewer opens what it
+      #   needs. For a small machine with an 8k context, go back to
+      #   related_context: false, one file and 6000 tokens.
+      # - reasoning is named because nitpick's last check otherwise asks for
+      #   "medium", which Qwen4 refuses (it knows low, high and xhigh). That
+      #   check then ran again without any reasoning.
       - name: Ollama settings
         if: env.HAS_KEY == 'true' && env.SKIP_REVIEW != 'true' && vars.NITPICK_PROVIDER == 'ollama'
         env:
@@ -119,7 +125,7 @@ jobs:
             else
               printf 'models:\n  default:\n    timeout: 15m\n'
             fi
-            printf 'review:\n  include_full_files: false\n  related_context: false\n  max_files_per_request: 1\n  token_budget_per_request: 6000\n  concurrency: 1\n'
+            printf 'review:\n  include_full_files: false\n  related_context: true\n  max_files_per_request: 2\n  token_budget_per_request: 24000\n  concurrency: 1\n  deep:\n    reasoning: low\n'
           } > "$file"
           cat "$file"
           echo "NITPICK_USER_CONFIG=$file" >> "$GITHUB_ENV"
