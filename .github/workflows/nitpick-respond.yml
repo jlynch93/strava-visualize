@@ -1,8 +1,10 @@
-# Lets open-nitpick answer on pull requests (https://github.com/jdziat/open-nitpick):
+# Lets nitpick answer on pull requests (https://github.com/nitpick-oss/nitpick):
 # - a reply under one of its findings: it reads the reply and resolves the
 #   thread if the reason holds;
-# - "@open-nitpick <question>": answered in the same thread;
-# - "@open-nitpick review" / "restart-review" / "resolve".
+# - "@nitpick-review <question>": answered in the same thread;
+# - "@nitpick-review review" / "restart-review" / "resolve".
+# "/nitpick ..." at the start of a line does the same, and the old name
+# "@open-nitpick" still works.
 # Same model and runner as the AI review (nitpick.yml).
 name: AI review replies
 
@@ -37,15 +39,22 @@ jobs:
     # collaborators can start one: anyone else could otherwise spend the model
     # and the runner one comment at a time. A reply starts a run even when it
     # is not to the reviewer; nitpick then stops before calling the model.
-    # "@open-nitpick fix" needs a separate workflow with a fix model, so it is
+    # The fix commands need a separate workflow with a fix model, so they are
     # left out.
     if: >-
       (
+        contains(github.event.comment.body, '@nitpick-review') ||
         contains(github.event.comment.body, '@open-nitpick') ||
+        contains(github.event.comment.body, '/nitpick') ||
         github.event.comment.in_reply_to_id != null
       ) &&
       github.event.comment.user.type != 'Bot' &&
+      !contains(github.event.comment.body, '@nitpick-review fix') &&
+      !contains(github.event.comment.body, '@nitpick-review apply') &&
       !contains(github.event.comment.body, '@open-nitpick fix') &&
+      !contains(github.event.comment.body, '@open-nitpick apply') &&
+      !contains(github.event.comment.body, '/nitpick fix') &&
+      !contains(github.event.comment.body, '/nitpick apply') &&
       (github.event_name == 'pull_request_review_comment' || github.event.issue.pull_request != null) &&
       contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)
     env:
@@ -89,10 +98,10 @@ jobs:
           cat "$file"
           echo "NITPICK_USER_CONFIG=$file" >> "$GITHUB_ENV"
 
-      - uses: jdziat/open-nitpick@a32fa26e7231335da3179daf91a72b100e5e9bdb # v2.8.0
+      - uses: nitpick-oss/nitpick@7cabe043ca28f075dfe8fcb648cc87ce87b56ea1 # v3.26.1
         if: env.HAS_KEY == 'true'
         with:
-          version: v2.8.0
+          version: v3.26.1
           command: respond
           provider: ${{ vars.NITPICK_PROVIDER || 'openrouter' }}
           model: ${{ vars.NITPICK_MODEL || 'z-ai/glm-5.3-flash' }}

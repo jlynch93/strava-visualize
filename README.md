@@ -484,8 +484,8 @@ public production URL after deployment; it checks the status endpoint, dashboard
 HTML, cache headers, stylesheets, and client script. It does not deploy changes.
 `Playwright smoke test` runs the browser suite on pushes and pull requests.
 
-`AI review` runs [open-nitpick](https://github.com/jdziat/open-nitpick) (pinned
-to v2.8.0) on pull requests, pushes to `main`, and on demand. On a pull request
+`AI review` runs [nitpick](https://github.com/nitpick-oss/nitpick) (pinned
+to v3.26.1) on pull requests, pushes to `main`, and on demand. On a pull request
 it posts inline review comments; on a push to `main` it writes its review of the
 pushed commits to the run's job summary. It is advisory (`fail-on: none`) and
 never fails a build for its findings. Choose the model with repository
@@ -530,9 +530,9 @@ then queue on that runner, and the other stays free for tests.
 
 `AI review replies` lets you talk to the reviewer on a pull request. Reply under
 one of its findings to explain or disagree, and it resolves the thread if the
-reason holds. `@open-nitpick <question>` asks about the change,
-`@open-nitpick review` and `@open-nitpick restart-review` review again, and
-`@open-nitpick resolve` closes a thread. Only the owner and collaborators can
+reason holds. `@nitpick-review <question>` asks about the change,
+`@nitpick-review review` and `@nitpick-review restart-review` review again, and
+`@nitpick-review resolve` closes a thread (`/nitpick ...` works too). Only the owner and collaborators can
 start it, it never runs pull request code, and it uses the same model and
 runner as the review. The review can also resolve its own findings once the
 code they point at is fixed, which is why both workflows have
