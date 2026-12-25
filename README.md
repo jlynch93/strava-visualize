@@ -536,9 +536,11 @@ reason holds. `@nitpick-review <question>` asks about the change,
 `@nitpick-review review` and `@nitpick-review restart-review` review again, and
 `@nitpick-review resolve` closes a thread (`/nitpick ...` works too). Only the owner and collaborators can
 start it, it never runs pull request code, and it uses the same model and
-runner as the review. The review can also resolve its own findings once the
-code they point at is fixed, which is why both workflows have
-`contents: write`: GitHub refuses to resolve a review thread without it.
+runner as the review. The review itself never closes a finding, even when the
+code is fixed: it recognises an old finding by its wording, and Qwen4 words the
+same bug differently each time, so it closed findings whose bugs were still
+there. Close a fixed one yourself, or reply under it. Only `AI review replies`
+has `contents: write`, because GitHub refuses to resolve a thread without it.
 
 ### Self-hosted runner
 

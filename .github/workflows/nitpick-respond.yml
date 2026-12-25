@@ -15,7 +15,8 @@ on:
     types: [created]
 
 permissions:
-  # contents: write only so "resolve" can resolve a thread (see nitpick.yml).
+  # contents: write only so "resolve" can resolve a thread: GitHub
+  # refuses that with contents: read.
   contents: write
   pull-requests: write
   issues: write
@@ -87,6 +88,7 @@ jobs:
       # - reasoning is named because nitpick's last check otherwise asks for
       #   "medium", which Qwen4 refuses (it knows low, high and xhigh). That
       #   check then ran again without any reasoning.
+      # - resolve_superseded is off: see nitpick.yml.
       - name: Ollama settings
         if: env.HAS_KEY == 'true' && vars.NITPICK_PROVIDER == 'ollama'
         env:
@@ -99,7 +101,7 @@ jobs:
             else
               printf 'models:\n  default:\n    timeout: 15m\n'
             fi
-            printf 'review:\n  include_full_files: false\n  related_context: true\n  max_files_per_request: 2\n  token_budget_per_request: 24000\n  concurrency: 1\n  deep:\n    reasoning: low\n'
+            printf 'review:\n  include_full_files: false\n  related_context: true\n  max_files_per_request: 2\n  token_budget_per_request: 24000\n  concurrency: 1\n  resolve_superseded: false\n  deep:\n    reasoning: low\n'
           } > "$file"
           cat "$file"
           echo "NITPICK_USER_CONFIG=$file" >> "$GITHUB_ENV"
