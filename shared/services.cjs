@@ -1,5 +1,5 @@
 const DEFAULT_OLLAMA_URL = "https://ollama.runlore.app";
-const DEFAULT_OLLAMA_MODEL = "qwen3.5:0.8b";
+const DEFAULT_OLLAMA_MODEL = "qwen4-35b-uncensored";
 const WEATHER_HOURLY = [
   "temperature_2m",
   "apparent_temperature",
@@ -185,7 +185,7 @@ function normalizeInsight(value, input) {
     }))
     : [];
   if (!value?.summary || observations.length < 3) {
-    throw new Error("Ollama returned an incomplete analysis. Try again.");
+    throw new Error("The analysis service returned an incomplete analysis. Try again.");
   }
   return {
     headline: insightHeadline(input),
@@ -257,7 +257,7 @@ function normalizeRunDigest(value, input) {
     })).filter((item) => item.detail)
     : [];
   if (!value?.headline || !value?.digest || evidence.length < 2) {
-    throw new Error("Ollama returned an incomplete run digest. Try again.");
+    throw new Error("The analysis service returned an incomplete run digest. Try again.");
   }
   const similarCount = Math.max(0, Math.round(Number(input?.comparison?.similarRunCount) || 0));
   const caution = similarCount < 3
@@ -273,33 +273,48 @@ function normalizeRunDigest(value, input) {
   };
 }
 
+// Uses the OpenAI-style API, which llama-swap, llama.cpp and Ollama all offer.
+// OLLAMA_API_KEY is sent only to the configured server and never reaches the browser.
 async function requestInsight(input, env = {}, signal) {
   const isRunDigest = input?.kind === "run";
   const baseUrl = String(env.OLLAMA_BASE_URL || DEFAULT_OLLAMA_URL).replace(/\/+$/, "");
   const model = env.OLLAMA_MODEL || DEFAULT_OLLAMA_MODEL;
-  const response = await fetch(`${baseUrl}/api/chat`, {
+  const headers = { "content-type": "application/json" };
+  if (env.OLLAMA_API_KEY) headers.authorization = `Bearer ${env.OLLAMA_API_KEY}`;
+  const response = await fetch(`${baseUrl}/v1/chat/completions`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers,
     body: JSON.stringify({
       model,
       stream: false,
-      think: false,
-      format: isRunDigest ? RUN_DIGEST_SCHEMA : INSIGHT_SCHEMA,
+      // Two spellings of "answer without thinking first": llama.cpp's and Ollama's.
+      chat_template_kwargs: { enable_thinking: false },
+      reasoning_effort: "none",
+      response_format: {
+        type: "json_schema",
+        json_schema: {
+          name: isRunDigest ? "run_digest" : "training_insight",
+          strict: true,
+          schema: isRunDigest ? RUN_DIGEST_SCHEMA : INSIGHT_SCHEMA
+        }
+      },
       messages: [
         { role: "system", content: isRunDigest ? "Concise, grounded running coach. Return only schema-valid JSON." : "Concise running analyst. Return only schema-valid JSON." },
         { role: "user", content: isRunDigest ? buildRunDigestPrompt(input) : buildInsightPrompt(input) }
       ],
-      options: { temperature: 0.1, num_ctx: 8192, num_predict: isRunDigest ? 360 : 480 }
+      temperature: 0.1,
+      max_tokens: isRunDigest ? 360 : 480
     }),
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(120_000)]) : AbortSignal.timeout(120_000)
   });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error || `Ollama returned HTTP ${response.status}.`);
+  // The server's own error text stays out of the page: it can name keys or models.
+  if (response.status === 429) throw new Error("The analysis service is busy. Try again in a minute.");
+  if (!response.ok) throw new Error(`The analysis service returned HTTP ${response.status}.`);
   let parsed;
   try {
-    parsed = JSON.parse(data.message?.content || "");
+    parsed = JSON.parse((await response.json()).choices?.[0]?.message?.content || "");
   } catch {
-    throw new Error("Ollama returned an unreadable analysis. Try again.");
+    throw new Error("The analysis service returned an unreadable analysis. Try again.");
   }
   return { insight: isRunDigest ? normalizeRunDigest(parsed, input) : normalizeInsight(parsed, input), model };
 }

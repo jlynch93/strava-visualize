@@ -721,7 +721,8 @@ Imported activity files never leave the browser.
 3. Add `runlore.app` as the Worker's custom domain, and set Strava's
    Authorization Callback Domain to `runlore.app`.
 4. Point `ollama.runlore.app` at the analysis server (it is the default
-   `OLLAMA_BASE_URL`).
+   `OLLAMA_BASE_URL`), make sure that server asks for a key, and set the key as
+   the secret `OLLAMA_API_KEY`.
 5. After deploying, run the "Verify production" workflow against
    `https://runlore.app`.
 
@@ -754,8 +755,14 @@ TOKEN_ENCRYPTION_KEY=<32 random bytes, base64>
 STRAVA_REDIRECT_URI=https://your-domain.example/auth/strava/callback   (optional)
 APP_BASE_URL=https://your-domain.example
 OLLAMA_BASE_URL=https://ollama.runlore.app
-OLLAMA_MODEL=qwen3.5:0.8b
+OLLAMA_MODEL=qwen4-35b-uncensored
+OLLAMA_API_KEY=<key for the analysis server>
 ```
+
+Set the key as a secret, never as a plain variable or in `wrangler.jsonc`:
+`npx wrangler secret put OLLAMA_API_KEY`. The analysis server can be anything with
+an OpenAI-style `/v1/chat/completions` (llama-swap, llama.cpp, Ollama); a local
+one without a key needs no `OLLAMA_API_KEY`.
 
 For Garmin, also set `GARMIN_CLIENT_ID`, `GARMIN_CLIENT_SECRET` and
 `GARMIN_WEBHOOK_SECRET` (and optionally `GARMIN_REDIRECT_URI`). Garmin stays
@@ -773,7 +780,7 @@ local `.env`). Without it, the request origin is used. `STRAVA_REDIRECT_URI` and
 changing domains, and update the Authorization Callback Domain in your Strava
 API application settings to match.
 
-The dashboard metrics and SVG charts are calculated in the app. Ollama guides
+The dashboard metrics and SVG charts are calculated in the app. A self-hosted model guides
 the on-demand selected-window training read and the focused run read shown when
 an individual workout is opened. The model selects the most useful analysis
 angles, answerability, confidence, and evidence limitations; the app turns
@@ -785,8 +792,8 @@ selected-window trends or the selected run with similar-distance comparisons
 and its window baseline. Range, comparison, grouping, and chart choices are
 stored in the page URL so a view can be copied and reopened. It does not send
 route coordinates or the complete
-Strava activity payload. The URL and model above are the defaults, so set the
-Ollama variables only when you want to override them.
+Strava activity payload. The URL and model above are the defaults, so set
+`OLLAMA_BASE_URL` and `OLLAMA_MODEL` only when you want to override them.
 
 The dashboard can also import Strava JSON or CSV exports, download the selected
 window as a normalized CSV, and preserve the run-browser filters in a copied

@@ -653,7 +653,7 @@ function finishExperienceRender() {
 let analysisConsentResolve = null;
 async function ensureAnalysisConsent() {
   if (preferences.analysisService === state.analysisService && state.analysisService) return true;
-  document.querySelector("#analysisServiceNote").textContent = `Analysis service: ${state.analysisService || "the configured Ollama service"}. Model: ${state.analysisModel || "configured model"}.`;
+  document.querySelector("#analysisServiceNote").textContent = `Analysis service: ${state.analysisService || "the configured service"}. Model: ${state.analysisModel || "configured model"}.`;
   document.querySelector("#analysisConsent").showModal();
   return new Promise((resolve) => { analysisConsentResolve = resolve; });
 }

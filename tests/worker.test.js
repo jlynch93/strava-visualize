@@ -87,7 +87,7 @@ test("Worker reports an actionable configuration state", async () => {
   const ready = await (await worker.fetch(request("/api/status"), configuredEnv())).json();
   assert.equal(ready.configured, true);
   assert.equal(ready.analysisService, "https://ollama.runlore.app");
-  assert.equal(ready.analysisModel, "qwen3.5:0.8b");
+  assert.equal(ready.analysisModel, "qwen4-35b-uncensored");
 });
 
 test("Worker uses the configured app base URL for provider callbacks and respects overrides", async () => {
@@ -332,8 +332,10 @@ test("Worker returns JSON for unknown routes and tolerates malformed cookies", a
 test("Worker applies streamed input limits and shared analysis normalization", async (t) => {
   const worker = await workerPromise;
   let called = 0;
-  t.mock.method(globalThis, "fetch", async () => { called++; return Response.json({ message: { content: JSON.stringify({ summary: "A measured block.", observations: Array(3).fill({ detail: "Distance recorded.", tone: "neutral" }) }) } }); });
-  const analysisEnv = configuredEnv();
+  let sent;
+  let reply = () => Response.json({ choices: [{ message: { content: JSON.stringify({ summary: "A measured block.", observations: Array(3).fill({ detail: "Distance recorded.", tone: "neutral" }) }) } }] });
+  t.mock.method(globalThis, "fetch", async (url, options) => { called++; sent = { url, ...options }; return reply(); });
+  const analysisEnv = configuredEnv({ OLLAMA_API_KEY: "test-key" });
   const request = (body, headers = {}) => new Request("https://example.test/api/insights", { method: "POST", body, headers });
   assert.equal((await worker.fetch(request("x".repeat(64001)), analysisEnv)).status, 413);
   assert.equal((await worker.fetch(request("{"), analysisEnv)).status, 400);
@@ -342,5 +344,20 @@ test("Worker applies streamed input limits and shared analysis normalization", a
   assert.equal(called, 0);
   const valid = await worker.fetch(request(input), analysisEnv);
   assert.equal(valid.status, 200); const result = await valid.json();
-  assert.equal(result.model, "qwen3.5:0.8b"); assert.match(result.insight.nextStep, /Plan view/);
+  assert.equal(result.model, "qwen4-35b-uncensored"); assert.match(result.insight.nextStep, /Plan view/);
+  assert.equal(sent.url, "https://ollama.runlore.app/v1/chat/completions");
+  assert.equal(sent.headers.authorization, "Bearer test-key");
+  assert.equal(JSON.parse(sent.body).response_format.type, "json_schema");
+  assert.doesNotMatch(JSON.stringify(result), /test-key/);
+
+  const noKey = await worker.fetch(request(input), configuredEnv());
+  assert.equal(noKey.status, 200); assert.equal(sent.headers.authorization, undefined);
+
+  for (const [status, message] of [[401, /returned HTTP 401/], [404, /returned HTTP 404/], [429, /busy/]]) {
+    reply = () => new Response("secret detail from the server", { status });
+    const failed = await worker.fetch(request(input, { "cf-connecting-ip": `192.0.2.${status % 250}` }), analysisEnv);
+    assert.equal(failed.status, 502);
+    const { error } = await failed.json();
+    assert.match(error, message); assert.doesNotMatch(error, /secret detail/);
+  }
 });
