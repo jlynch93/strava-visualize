@@ -4,7 +4,7 @@
   "private": true,
   "description": "Runlore: every run adds to the story. Training trends, fitness and plans from Strava and Garmin.",
   "scripts": {
-    "build": "node scripts/build-assets.js",
+    "build": "exit 1",
     "start": "node server.js",
     "test": "node --test tests/*.test.js",
     "test:e2e": "playwright test --project=chromium",
