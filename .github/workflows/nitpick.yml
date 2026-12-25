@@ -37,12 +37,11 @@ on:
   workflow_dispatch:
 
 permissions:
-  # contents: write is only for resolving review threads: GitHub refuses the
-  # resolve call ("Resource not accessible by integration") with contents:
-  # read, so outdated findings stayed open. The job runs the pinned nitpick
-  # release and never executes code from the pull request, and forked pull
-  # requests are not reviewed at all (see the job's if).
-  contents: write
+  # Reading is enough: this review never closes a thread (resolve_superseded
+  # below). The job runs the pinned nitpick release and never executes code
+  # from the pull request, and forked pull requests are not reviewed at all
+  # (see the job's if).
+  contents: read
   pull-requests: write
 
 concurrency:
@@ -113,6 +112,9 @@ jobs:
       # - reasoning is named because nitpick's last check otherwise asks for
       #   "medium", which Qwen4 refuses (it knows low, high and xhigh). That
       #   check then ran again without any reasoning.
+      # - resolve_superseded is off because nitpick recognises an old finding by
+      #   its wording, and Qwen4 words the same bug differently each time. In a
+      #   test it closed seven threads whose bugs were all still there.
       - name: Ollama settings
         if: env.HAS_KEY == 'true' && env.SKIP_REVIEW != 'true' && vars.NITPICK_PROVIDER == 'ollama'
         env:
@@ -125,7 +127,7 @@ jobs:
             else
               printf 'models:\n  default:\n    timeout: 15m\n'
             fi
-            printf 'review:\n  include_full_files: false\n  related_context: true\n  max_files_per_request: 2\n  token_budget_per_request: 24000\n  concurrency: 1\n  deep:\n    reasoning: low\n'
+            printf 'review:\n  include_full_files: false\n  related_context: true\n  max_files_per_request: 2\n  token_budget_per_request: 24000\n  concurrency: 1\n  resolve_superseded: false\n  deep:\n    reasoning: low\n'
           } > "$file"
           cat "$file"
           echo "NITPICK_USER_CONFIG=$file" >> "$GITHUB_ENV"
