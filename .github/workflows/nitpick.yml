@@ -1,10 +1,12 @@
-# AI code review with open-nitpick (https://github.com/jdziat/open-nitpick).
+# AI code review with nitpick (https://github.com/nitpick-oss/nitpick, formerly
+# jdziat/open-nitpick).
 #
 # Model: either
-# - Ollama on the self-hosted runner: repository variables NITPICK_PROVIDER =
+# - Ollama, or any server with an OpenAI-style API, on the self-hosted runner: repository variables NITPICK_PROVIDER =
 #   ollama and NITPICK_MODEL = the model name from "ollama list". No key. If
 #   Ollama is on another machine than the runner, also set OLLAMA_BASE_URL
 #   (e.g. http://192.168.1.20:11434/v1); the default is localhost:11434.
+#   llama-swap and llama.cpp work the same way, with their own address.
 # - A hosted provider (OpenRouter by default): the NITPICK_API_KEY secret.
 # With neither, the job is skipped with a notice, not failed.
 #
@@ -122,10 +124,10 @@ jobs:
           cat "$file"
           echo "NITPICK_USER_CONFIG=$file" >> "$GITHUB_ENV"
 
-      - uses: jdziat/open-nitpick@a32fa26e7231335da3179daf91a72b100e5e9bdb # v2.8.0
+      - uses: nitpick-oss/nitpick@7cabe043ca28f075dfe8fcb648cc87ce87b56ea1 # v3.26.1
         if: env.HAS_KEY == 'true' && env.SKIP_REVIEW != 'true'
         with:
-          version: v2.8.0
+          version: v3.26.1
           # .nitpick.yaml names no model, so these decide it for every
           # command (review here, respond in nitpick-respond.yml).
           provider: ${{ vars.NITPICK_PROVIDER || 'openrouter' }}

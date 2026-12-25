@@ -1,4 +1,4 @@
-# open-nitpick configuration (AI review, see .github/workflows/nitpick.yml).
+# nitpick configuration (AI review, see .github/workflows/nitpick.yml).
 # Written by "nitpick init", then given this project's own review instructions.
 #
 # Every value here is already the shipped default, except the model and
