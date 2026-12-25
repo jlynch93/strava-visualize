@@ -496,8 +496,10 @@ variables (Settings → Secrets and variables → Actions → Variables):
   different machine from the runner, set `OLLAMA_BASE_URL` too, e.g.
   `http://192.168.1.20:11434/v1`. The workflow sends the changed lines and the
   definitions they use, two files at a time (up to 24k tokens), and allows up
-  to an hour. The model needs a context of at least 32k; for a smaller one,
-  lower the limits in the "Ollama settings" step of both workflows. Model size
+  to an hour. The model needs a context of at least 32k. Ollama's default is
+  smaller and cuts the request short, so set `OLLAMA_CONTEXT_LENGTH=32768`
+  where Ollama runs, or lower the limits in the "Ollama settings" step of both
+  workflows. Model size
   matters more than anything else: on a test pull request with five planted
   bugs (SQL injection, a token in a log, unescaped HTML, a 64-bit id as a
   number, seconds used as minutes), `qwen2.5-coder:3b` found none,
