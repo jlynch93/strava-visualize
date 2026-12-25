@@ -825,7 +825,7 @@ function renderAiState() {
   title.textContent = state.filteredRuns.length ? "Your selected window is ready" : "Load running data to begin";
   const detail = document.createElement("p");
   detail.textContent = state.filteredRuns.length
-    ? `${state.filteredRuns.length} runs will be summarized for Ollama. No route coordinates or raw activity payloads are included.`
+    ? `${state.filteredRuns.length} runs will be summarized for the AI. No route coordinates or raw activity payloads are included.`
     : "Sign in with Strava or Garmin, import a file, or try the demo. Then choose a window and ask for an analysis.";
   copy.append(title, detail);
   wrapper.append(index, copy);
@@ -988,7 +988,7 @@ async function analyzeWithOllama() {
       signal: state.analysisAbort.signal
     });
     const data = await readApiJson(response);
-    if (!response.ok) throw new Error(data.error || "Ollama could not analyze this training window.");
+    if (!response.ok) throw new Error(data.error || "The analysis service could not read this training window.");
     if (requestedFingerprint !== state.insightFingerprint) {
       renderAiState();
       return;
@@ -2302,7 +2302,7 @@ function comparisonPlanMarkup(digest) {
 function runDigestEmptyMarkup(runId) {
   return `
     <div class="run-digest-empty">
-      <div><span>Ollama · on demand</span><strong>Turn the evidence into a concise coaching read.</strong><p>Only compact run metrics and modeled conditions are sent—never route points, coordinates, activity names, or descriptions.</p></div>
+      <div><span>AI · on demand</span><strong>Turn the evidence into a concise coaching read.</strong><p>Only compact run metrics and modeled conditions are sent—never route points, coordinates, activity names, or descriptions.</p></div>
       <button type="button" class="run-digest-action" data-action="generate-run-digest" data-run-id="${escapeHtml(String(runId))}">Generate run digest</button>
     </div>
   `;
@@ -2312,7 +2312,7 @@ function runDigestLoadingMarkup() {
   return `
     <div class="run-digest-state">
       <span class="weather-pulse" aria-hidden="true"></span>
-      <div><strong>Reading this run in context</strong><p>Ollama is comparing the effort with similar runs and the surrounding training block.</p></div>
+      <div><strong>Reading this run in context</strong><p>The AI is comparing the effort with similar runs and the surrounding training block.</p></div>
     </div>
   `;
 }
@@ -2341,7 +2341,7 @@ function runDigestResultMarkup(insight, model, digest) {
       <div class="run-digest-evidence-grid">${evidence}</div>
       ${comparisonPlanMarkup(digest)}
       <p class="run-digest-caution">${escapeHtml(insight.caution || "Pattern-based context from your run data, not medical advice.")}</p>
-      <small>Ollama · ${escapeHtml(model || "configured model")} · generated on demand</small>
+      <small>AI · ${escapeHtml(model || "configured model")} · generated on demand</small>
     </div>
   `;
 }
@@ -2390,7 +2390,7 @@ async function generateRunDigest(runId) {
       signal: controller.signal
     });
     const data = await readApiJson(response);
-    if (!response.ok) throw new Error(data.error || "Ollama could not analyze this run.");
+    if (!response.ok) throw new Error(data.error || "The analysis service could not read this run.");
     if (session !== state.modalSession || state.activeRunId !== String(run.id)) return;
     state.runDigestCache.set(cacheKey, data);
     setRunDigestContent(runDigestResultMarkup(data.insight, data.model, digest));
@@ -2934,7 +2934,7 @@ async function loadAccount({ sync = true } = {}) {
   const response = await fetch("/api/status").catch(() => { throw new Error(OFFLINE_MESSAGE); });
   const data = await readApiJson(response);
   state.account.loaded = true;
-  state.analysisService = data.analysisService || "Configured Ollama service";
+  state.analysisService = data.analysisService || "Configured service";
   state.analysisModel = data.analysisModel || "Configured model";
   if (!response.ok) {
     Object.assign(state.account, { signedIn: false, user: null, connections: [], providers: [], error: data.error || "Unable to reach the account service." });
