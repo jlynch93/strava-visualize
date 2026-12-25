@@ -24,7 +24,8 @@ export async function currentUserId(env, request) {
     .prepare("SELECT user_id, expires_at FROM sessions WHERE token_hash = ?")
     .bind(await sha256(token))
     .first();
-  if (!row || Number(row.expires_at) <= Math.floor(Date.now() / 1000)) return null;
+  const now = Math.floor(Date.now() / 1000);
+  if (!row || Number(row.expires_at) * 1000 <= now) return null;
   return row.user_id;
 }
 

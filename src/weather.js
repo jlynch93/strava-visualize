@@ -17,7 +17,7 @@ export async function handleWeather(request) {
     });
     const data = await response.json();
     if (!response.ok) return json({ error: data.reason || data.error || `Weather provider returned HTTP ${response.status}.` }, 502);
-    return json({ weather: normalizeWeather(data, config) }, 200, { "cache-control": "private, max-age=86400" });
+    return json({ weather: normalizeWeather(data, config) }, 200, { "cache-control": "public, max-age=86400" });
   } catch (error) {
     return json({ error: error.message || "Weather data is unavailable." }, 502);
   }

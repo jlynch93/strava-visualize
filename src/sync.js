@@ -27,8 +27,8 @@ export async function runSyncJob(env, userId, providerId, request = backgroundRe
   try {
     const accessToken = await providerAccessToken(env, request, userId, providerId);
     while (windowsDone < Number(job.windows_total)) {
-      await provider.requestBackfillWindow(accessToken, Number(job.anchor_end), windowsDone);
       windowsDone += 1;
+      await provider.requestBackfillWindow(accessToken, Number(job.anchor_end), windowsDone);
       await updateSyncJob(env, userId, providerId, { windowsDone, attempts, status: "requesting" });
     }
     await updateSyncJob(env, userId, providerId, { windowsDone, attempts, status: "requested" });

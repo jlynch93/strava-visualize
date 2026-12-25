@@ -40,7 +40,7 @@ export function parseDistanceKm(distance, name = "") {
   const text = String(distance || "").trim().toLowerCase();
   const match = text.match(/^(\d+(?:\.\d+)?)\s*([a-z]+)?\.?$/);
   if (match) {
-    const unit = match[2] || "";
+    const unit = match[2] ?? "";
     if (unit in KM) return Number(match[1]) * KM[unit];
   }
   const words = `${text} ${String(name).toLowerCase()}`;

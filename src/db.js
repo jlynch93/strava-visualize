@@ -214,8 +214,8 @@ export async function listStoredActivities(env, userId, provider, { after, befor
 
 export async function getStoredActivity(env, userId, provider, activityId) {
   const row = await requireDb(env)
-    .prepare("SELECT data FROM activities WHERE user_id = ? AND provider = ? AND activity_id = ?")
-    .bind(userId, provider, String(activityId))
+    .prepare("SELECT data FROM activities WHERE provider = ? AND activity_id = ?")
+    .bind(provider, String(activityId))
     .first();
   return row ? JSON.parse(row.data) : null;
 }

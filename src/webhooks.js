@@ -92,7 +92,7 @@ async function permissionsChanged(env, request, garminUserId, permissions) {
 // portal: https://<host>/webhooks/garmin/<GARMIN_WEBHOOK_SECRET>. The secret
 // in the path is what stops anyone else from writing activities.
 export async function handleGarminWebhook(env, request, pathSecret) {
-  if (!(await secretMatches(env.GARMIN_WEBHOOK_SECRET, pathSecret))) return json({ error: "Not found" }, 404);
+  if (!secretMatches(env.GARMIN_WEBHOOK_SECRET, pathSecret)) return json({ error: "Not found" }, 404);
   let body;
   try {
     body = await request.json();
