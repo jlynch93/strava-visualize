@@ -47,7 +47,10 @@ async function guardedAnalysis(request, env, work) {
   if (origin) {
     if (origin !== new URL(request.url).origin && origin !== appBase) throw fail("Analysis requests must come from this app.", 403);
   } else if (appBase && request.headers.get("referer")) {
-    if (new URL(request.headers.get("referer")).origin !== appBase) throw fail("Analysis requests must come from this app.", 403);
+    // Malformed or non-absolute Referer values throw; treat them as foreign.
+    let refererOrigin = "";
+    try { refererOrigin = new URL(request.headers.get("referer")).origin; } catch { /* keep "" */ }
+    if (refererOrigin !== appBase) throw fail("Analysis requests must come from this app.", 403);
   }
   const key = request.headers.get("cf-connecting-ip") || request.headers.get("x-analysis-client") || "local";
   if (env.ANALYSIS_RATE_LIMITER) {
