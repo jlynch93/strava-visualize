@@ -512,7 +512,7 @@ function feelSection(run) {
   const note = runNote(run.id) || {};
   const scale = Array.from({ length: 10 }, (_, index) => {
     const value = index + 1;
-    return `<label title="${RPE_WORDS[value]}"><input type="radio" name="runRpe" value="${value}"${note.rpe === value ? " checked" : ""}><span>${value}</span></label>`;
+    return `<label title="${escapeHtml(RPE_WORDS[value])}"><input type="radio" name="runRpe" value="${value}"${note.rpe === value ? " checked" : ""}><span>${value}</span></label>`;
   }).join("");
   return `<section class="run-feel" aria-labelledby="runFeelTitle" data-run-id="${escapeHtml(String(run.id))}">
     <div class="run-feel-head"><h3 id="runFeelTitle">How it felt</h3><span id="runFeelWord">${note.rpe ? `${note.rpe} · ${RPE_WORDS[note.rpe]}` : "Effort from 1 (very easy) to 10 (all out)"}</span></div>

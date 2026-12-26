@@ -733,7 +733,7 @@ function renderCycle(model) {
   const isActive = (phase) => phase.key === current || (current === "race-day" && phase.key === "race-week");
   const segments = phases.map((phase) => {
     const width = pct(phase.to) - pct(phase.from);
-    return `<li class="cycle-segment cycle-${phase.key}${isActive(phase) ? " is-current" : ""}" style="width:${width}%" title="${phase.label}: ${fmt(phase.from)} – ${fmt(phase.to)}"><span${width > 12 ? "" : ' class="visually-hidden"'}>${phase.label}</span></li>`;
+    return `<li class="cycle-segment cycle-${phase.key}${isActive(phase) ? " is-current" : ""}" style="width:${width}%" title="${escapeHtml(`${phase.label}: ${fmt(phase.from)} – ${fmt(phase.to)}`)}"><span${width > 12 ? "" : ' class="visually-hidden"'}>${phase.label}</span></li>`;
   }).join("");
   // The bar gives the shape of the cycle; this list carries the names and dates,
   // so a phase too narrow to label on a phone is still readable.
