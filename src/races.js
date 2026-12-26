@@ -210,15 +210,7 @@ async function searchActive(env, { query, state, from, to }) {
     query, category: "event", topic: "running", start_date: `${from}..${to}`, sort: "date_asc",
     per_page: "25", current_page: "1", exclude_children: "true", ...(state ? { state } : {}), api_key: String(env.ACTIVE_SEARCH_API_KEY).trim()
   }).toString();
-  let response;
-  try {
-    response = await fetch(upstream, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(8_000) });
-  } catch (error) {
-    // ACTIVE documents the API over plain http; use it if https does not connect.
-    if (error?.name === "TimeoutError") throw error;
-    upstream.protocol = "http:";
-    response = await fetch(upstream, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(8_000) });
-  }
+  const response = await fetch(upstream, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(8_000) });
   if (!response.ok) throw new Error(`ACTIVE returned HTTP ${response.status}`);
   return normalizeActiveRaces(await response.json(), { from, to });
 }
