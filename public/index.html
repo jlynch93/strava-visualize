@@ -227,7 +227,10 @@
             </label>
             <button id="emptyDemoButton" class="link-action" type="button">Preview demo data</button>
           </div>
-          <p class="privacy-note">Imports stay in this browser tab. Coach analysis shares a compact summary only when you request it. <a href="/privacy">Privacy policy</a></p>
+          <!-- Onboarding copy renders before any data loads, which is when a
+               crawler without JS sees this page; the guide link is the crawlable
+               path into the app's public content. -->
+          <p class="privacy-note">Imports stay in this browser tab. Coach analysis shares a compact summary only when you request it. <a href="/guide">How it works</a> · <a href="/privacy">Privacy policy</a></p>
         </div>
         <div class="onboarding-features">
           <h2 class="features-title">What Runlore shows you</h2>

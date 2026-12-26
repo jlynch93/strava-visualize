@@ -702,6 +702,33 @@ build test fails.
 only cleared by `script.js` and a crawler or a no-JS visitor would otherwise see
 a permanent loading state.
 
+#### Verifying distribution
+
+One-time account setup (not code; do it after a deploy that includes the files
+above):
+
+1. **Google Search Console** — add the `runlore.app` domain property, then
+   submit `https://runlore.app/sitemap.xml` under Sitemaps. Check *URL
+   Inspection* on `/` and `/guide` afterwards.
+2. **Bing Webmaster Tools** — add the site (importing from Search Console
+   reuses the DNS/TXT verification), then submit the same sitemap. Bing feeds
+   ChatGPT search, so this is the AI-search distribution step.
+3. **Link preview debuggers** — paste `https://runlore.app/` into
+   [Twitter's card validator](https://cards-dev.twitter.com/validator) or
+   Slack's unfurl debugger and confirm the 1200×630 `og-image.png` renders.
+
+Ongoing checks you can run from a shell without an account:
+
+```sh
+curl -sI https://runlore.app/robots.txt   # expect 200 text/plain
+curl -s https://runlore.app/sitemap.xml   # expect application/xml
+curl -sI https://runlore.app/llms.txt     # expect 200 text/plain
+```
+
+If any of them returns `text/html`, the SPA fallback is serving `index.html`
+for a file that stopped existing in `public/` — the failure is silent (a 200),
+so check content type, not status code.
+
 ## Production
 
 ### Account-synced settings
