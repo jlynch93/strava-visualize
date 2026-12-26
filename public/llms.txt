@@ -1,0 +1,34 @@
+# Runlore is a training dashboard for runners: connect Strava or Garmin and
+# it turns your run history into training trends, a fitness and readiness read,
+# and a reviewable plan for the week ahead.
+
+## What it does
+
+- Training trends over a window you choose: volume, pace, load, recovery gaps,
+  and how a block compares with your own history.
+- A fitness and readiness read from recent runs, plus a training-cycle view
+  (base, build, peak, taper, recovery) toward a goal race.
+- Race search across RunSignup and ACTIVE.com, with a projected finishing place
+  from the latest past edition at that distance.
+- A coach's read: an on-demand analysis of the selected training window, run by
+  a local model rather than a hosted API.
+- A weekly plan you can edit, match to recorded runs, and subscribe to as a
+  calendar feed.
+
+## Privacy
+
+Run history, profile details and OAuth tokens are stored in the app's own
+database. Route coordinates and raw activity records are not sent to the
+analysis service, and account-synced settings are kept under a small fixed set
+of keys. A run's read is computed in the browser, so predicted times never
+leave the app.
+
+## Notes for crawlers
+
+The dashboard is a single-page app: the public site is one document plus
+fingerprinted assets, and the data behind it belongs to the signed-in runner.
+There are no per-run public pages to index.
+
+- Home: https://runlore.app/
+- Privacy policy: https://runlore.app/privacy
+- Sitemap: https://runlore.app/sitemap.xml
