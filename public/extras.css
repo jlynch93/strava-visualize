@@ -159,6 +159,12 @@ body:not(.has-history) .palette-button { display: none; }
 .rpe-scale input:focus-visible + span { outline: 3px solid var(--blue); outline-offset: 2px; }
 .run-feel textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--rule-strong); border-radius: 6px; background: var(--surface); color: var(--ink); font: inherit; font-size: .88rem; resize: vertical; }
 .run-feel-status { min-height: 1.2em; margin: 4px 0 0; color: var(--ink-soft); font-size: .76rem; }
+/* A saved answer collapses the prompt to its summary; "Answer again" reopens it. */
+.run-feel.answered .rpe-scale,
+.run-feel.answered #runFeelNote { display: none; }
+.run-feel:not(.answered) .run-feel-saved-note,
+.run-feel:not(.answered) .run-feel-edit { display: none; }
+.run-feel-saved-note { margin: 0 0 8px; font-size: .86rem; color: var(--ink-soft); white-space: pre-wrap; }
 .feel-chip { display: inline-block; margin-left: 6px; padding: 0 6px; border: 1px solid var(--rule-strong); border-radius: 999px; color: var(--ink-soft); font-size: .7rem; font-weight: 700; vertical-align: 1px; white-space: nowrap; }
 
 @media (max-width: 700px) {

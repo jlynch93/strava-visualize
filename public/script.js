@@ -2712,7 +2712,8 @@ async function fetchActivities(mode = "recent", providerId = state.activeProvide
     const after = Number(params.get("after") || 0) * 1000;
     const kept = !byArrival && mode !== "older" && !data.truncated ? previous.filter((run) => new Date(run.start_date || run.start_date_local).valueOf() <= after) : previous;
     const knownIds = new Set(previous.map((run) => String(run.id)));
-    const newCount = incoming.filter((run) => !knownIds.has(String(run.id))).length;
+    const arrivedRuns = incoming.filter((run) => !knownIds.has(String(run.id)));
+    const newCount = arrivedRuns.length;
     state.rawActivities = TrainingCore.mergeActivities(kept, incoming);
     state.dataSource = provider;
     state.activeProvider = provider;
@@ -2736,6 +2737,9 @@ async function fetchActivities(mode = "recent", providerId = state.activeProvide
       if (!background) state.ledgerPage = 0;
       syncRangeInputs();
     }
+    // A run that arrived while the app was open gets a system notification
+    // (when enabled) so it is noticed even when the tab is not in front.
+    if (background && newCount && document.hidden) notifyNewRuns(arrivedRuns, name);
     const importing = data.sync?.state === "importing";
     if (background) {
       if (wasImporting && data.sync?.state === "idle") setStatus(`${name} history imported: ${state.rawActivities.length} activities.`);
@@ -2758,6 +2762,31 @@ async function fetchActivities(mode = "recent", providerId = state.activeProvide
     if (!background) els.connectButton.disabled = false;
     renderAccountControls();
   }
+}
+
+/*
+ * System notification for a run that arrived while the tab was hidden.
+ * Requires the installed-app service worker (sw.js) and the run-notifications
+ * preference; clicking the notification focuses or opens the app.
+ */
+async function notifyNewRuns(runs, providerLabel) {
+  try {
+    if (!preferences.runNotifications || !("serviceWorker" in navigator) || !("Notification" in window)) return;
+    if (Notification.permission !== "granted") return;
+    let registration = await navigator.serviceWorker.getRegistration();
+    if (!registration && "serviceWorker" in navigator) registration = await navigator.serviceWorker.register("/sw.js");
+    if (!registration) return;
+    // One grouped notification per batch of arrivals.
+    const title = runs.length === 1 ? `New run from ${providerLabel}` : `${runs.length} new runs from ${providerLabel}`;
+    const detail = (run) => `${displayDistance(miles(run.distance), 1)} · ${String(run.name || "Run").slice(0, 60)}`;
+    await registration.showNotification(title, {
+      body: runs.slice(0, 3).map(detail).join("\n") + (runs.length > 3 ? `\n+${runs.length - 3} more` : ""),
+      icon: "/brand/icon-192.png",
+      badge: "/brand/icon-192.png",
+      tag: "new-run",
+      data: { activityId: String(runs[0]?.id || "") }
+    });
+  } catch { /* A failed notification must not disturb the sync. */ }
 }
 
 /*

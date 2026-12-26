@@ -514,14 +514,26 @@ function feelSection(run) {
     const value = index + 1;
     return `<label title="${escapeHtml(RPE_WORDS[value])}"><input type="radio" name="runRpe" value="${value}"${note.rpe === value ? " checked" : ""}><span>${value}</span></label>`;
   }).join("");
-  return `<section class="run-feel" aria-labelledby="runFeelTitle" data-run-id="${escapeHtml(String(run.id))}">
+  const answered = Boolean(note.rpe || note.note);
+  return `<section class="run-feel${answered ? " answered" : ""}" aria-labelledby="runFeelTitle" data-run-id="${escapeHtml(String(run.id))}">
     <div class="run-feel-head"><h3 id="runFeelTitle">How it felt</h3><span id="runFeelWord">${note.rpe ? `${note.rpe} · ${RPE_WORDS[note.rpe]}` : "Effort from 1 (very easy) to 10 (all out)"}</span></div>
     <fieldset class="rpe-scale"><legend class="visually-hidden">Effort, 1 to 10</legend>${scale}</fieldset>
     <label class="visually-hidden" for="runFeelNote">Note</label>
     <textarea id="runFeelNote" rows="2" maxlength="280" placeholder="A note for later: legs, weather, shoes, fuelling…">${escapeHtml(note.note || "")}</textarea>
+    ${note.note ? `<p class="run-feel-saved-note">${escapeHtml(note.note)}</p>` : ""}
+    <button type="button" class="ghost-action run-feel-edit">Answer again</button>
     <p class="run-feel-status" role="status"></p>
   </section>`;
 }
+// Toggled from the modal click handler: reveals the RPE scale and note field.
+document.addEventListener("click", (event) => {
+  const button = event.target.closest?.(".run-feel-edit");
+  if (!button) return;
+  const section = button.closest(".run-feel");
+  if (!section) return;
+  section.classList.remove("answered");
+  section.querySelector("#runFeelNote")?.focus();
+});
 function saveFeel(section) {
   const id = section.dataset.runId;
   const rpe = Number(section.querySelector("input[name='runRpe']:checked")?.value) || undefined;
@@ -531,6 +543,21 @@ function saveFeel(section) {
   saveCoachingContext();
   section.querySelector("#runFeelWord").textContent = rpe ? `${rpe} · ${RPE_WORDS[rpe]}` : "Effort from 1 (very easy) to 10 (all out)";
   section.querySelector(".run-feel-status").textContent = "Saved";
+  // Once an answer exists the prompt has done its job: collapse to the saved
+  // summary with a button to answer again.
+  if (rpe || text) {
+    section.classList.add("answered");
+    let summary = section.querySelector(".run-feel-saved-note");
+    if (!summary) {
+      summary = document.createElement("p");
+      summary.className = "run-feel-saved-note";
+      section.querySelector(".run-feel-head").after(summary);
+    }
+    summary.textContent = text;
+    section.querySelector(".run-feel-status").textContent = "";
+    renderTable();
+    return;
+  }
   renderTable();
 }
 document.addEventListener("change", (event) => {

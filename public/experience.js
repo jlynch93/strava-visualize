@@ -22,6 +22,7 @@ function sanitizePreferences(saved) {
     units: saved?.units === "metric" ? "metric" : "imperial",
     weather: saved?.weather === true,
     rememberImports: saved?.rememberImports === true,
+    runNotifications: saved?.runNotifications === true,
     analysisService: typeof saved?.analysisService === "string" ? saved.analysisService : "",
     theme: Object.hasOwn(THEMES, saved?.theme) ? saved.theme : "system"
   };
@@ -738,7 +739,7 @@ function rememberHistory() {
 }
 function initializeExperience() {
   const app = document.querySelector("#app");
-  app.insertAdjacentHTML("afterbegin", `<section class="settings-bar" aria-label="Preferences"><fieldset id="themePreference" class="theme-picker"><legend>Theme</legend><label class="theme-option"><input type="radio" name="theme" value="system"><span><i style="--swatch-paper:#f2f6ef;--swatch-accent:#0d181c"></i>Match system</span></label>${Object.entries(THEMES).map(([value, theme]) => `<label class="theme-option"><input type="radio" name="theme" value="${value}"><span><i style="--swatch-paper:${theme.paper};--swatch-accent:${theme.accent}"></i>${theme.label}</span></label>`).join("")}</fieldset><label>Units <select id="unitPreference"><option value="imperial">Miles / °F</option><option value="metric">Kilometers / °C</option></select></label><label><input id="weatherPreference" type="checkbox"> Modeled weather (shares rounded start location with Open-Meteo)</label><label><input id="rememberPreference" type="checkbox"> Remember imported history on this device</label><button id="removeSavedButton" type="button">Remove saved history</button><button id="backupContextButton" type="button">Back up goals and plans</button><label class="file-button">Restore goals and plans<input id="restoreContextInput" type="file" accept="application/json,.json"></label></section>`);
+  app.insertAdjacentHTML("afterbegin", `<section class="settings-bar" aria-label="Preferences"><fieldset id="themePreference" class="theme-picker"><legend>Theme</legend><label class="theme-option"><input type="radio" name="theme" value="system"><span><i style="--swatch-paper:#f2f6ef;--swatch-accent:#0d181c"></i>Match system</span></label>${Object.entries(THEMES).map(([value, theme]) => `<label class="theme-option"><input type="radio" name="theme" value="${value}"><span><i style="--swatch-paper:${theme.paper};--swatch-accent:${theme.accent}"></i>${theme.label}</span></label>`).join("")}</fieldset><label>Units <select id="unitPreference"><option value="imperial">Miles / °F</option><option value="metric">Kilometers / °C</option></select></label><label><input id="weatherPreference" type="checkbox"> Modeled weather (shares rounded start location with Open-Meteo)</label><label><input id="rememberPreference" type="checkbox"> Remember imported history on this device</label><label><input id="notificationPreference" type="checkbox"> Notify me when a new run arrives</label><button id="removeSavedButton" type="button">Remove saved history</button><button id="backupContextButton" type="button">Back up goals and plans</button><label class="file-button">Restore goals and plans<input id="restoreContextInput" type="file" accept="application/json,.json"></label></section>`);
   const settings = document.querySelector(".settings-bar");
   const disclosure = document.createElement("details"); disclosure.className = "preferences-disclosure data-menu"; disclosure.id = "dataMenu";
   disclosure.innerHTML = '<summary aria-label="Data &amp; settings"><svg class="summary-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><span class="summary-label">Data &amp; settings</span></summary><div class="data-menu-panel"><div id="dataMenuActions" class="data-menu-actions"><h2>Your history</h2><p id="syncInfo"></p><button id="loadOlderButton" type="button" hidden>Load older activities</button><button id="fullSyncButton" type="button" hidden>Refresh loaded history</button></div></div>';
@@ -817,6 +818,28 @@ function initializeExperience() {
   document.querySelector("#themePreference").addEventListener("change", (event) => { preferences.theme = event.target.value; persist("run-trends-preferences", preferences); applyTheme(); if (typeof render === "function") render(); });
   document.querySelector("#weatherPreference").checked = preferences.weather;
   document.querySelector("#rememberPreference").checked = preferences.rememberImports;
+  const notificationToggle = document.querySelector("#notificationPreference");
+  notificationToggle.checked = preferences.runNotifications;
+  notificationToggle.hidden = !("Notification" in window) || !("serviceWorker" in navigator);
+  notificationToggle.addEventListener("change", async (event) => {
+    if (!event.target.checked) {
+      preferences.runNotifications = false;
+      persist("run-trends-preferences", preferences);
+      return;
+    }
+    // Ask once; without permission the toggle cannot deliver anything.
+    let permission = Notification.permission;
+    if (permission === "default") permission = await Notification.requestPermission();
+    if (permission !== "granted") {
+      event.target.checked = false;
+      setStatus("Notifications are blocked for this site in your browser settings.", true);
+      return;
+    }
+    preferences.runNotifications = true;
+    persist("run-trends-preferences", preferences);
+    if ("serviceWorker" in navigator) await navigator.serviceWorker.register("/sw.js").catch(() => { /* Works without it. */ });
+    setStatus("You will be notified when a new run arrives.");
+  });
   document.querySelector("#unitPreference").addEventListener("change", (event) => { preferences.units = event.target.value; persist("run-trends-preferences", preferences); syncCoachingInputs(); render(); if (state.activeRunId) showWorkoutModal(state.activeRunId, state.modalTrigger); });
   document.querySelector("#weatherPreference").addEventListener("change", (event) => { preferences.weather = event.target.checked; state.textureWeatherFingerprint = ""; persist("run-trends-preferences", preferences); render(); });
   document.querySelector("#rememberPreference").addEventListener("change", (event) => { preferences.rememberImports = event.target.checked; persist("run-trends-preferences", preferences); if (!preferences.rememberImports) localStorage.removeItem("run-trends-import-v1"); else rememberHistory(); renderSyncInfo(); });

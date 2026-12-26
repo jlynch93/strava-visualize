@@ -8,6 +8,29 @@ const STATIC = /\.(?:js|css|svg|png|webmanifest)$/;
 
 self.addEventListener("install", () => self.skipWaiting());
 
+// Show a notification for a new run. The page posts the details after a
+// background sync finds an activity the user has not seen yet.
+self.addEventListener("message", (event) => {
+  const data = event.data || {};
+  if (data.type !== "notify-new-run") return;
+  event.waitUntil(self.registration.showNotification(data.title || "New run", {
+    body: data.body || "",
+    icon: "/brand/icon-192.png",
+    badge: "/brand/icon-192.png",
+    tag: data.tag || "new-run",
+    data: { activityId: data.activityId || "" }
+  }));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const targets = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of targets) if ("focus" in client) { await client.focus(); return; }
+    if (self.clients.openWindow) await self.clients.openWindow("/");
+  })());
+});
+
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
     for (const name of await caches.keys()) if (name !== CACHE) await caches.delete(name);
