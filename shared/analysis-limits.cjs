@@ -40,7 +40,15 @@ function validateInsightInput(input) {
 }
 async function guardedAnalysis(request, env, work) {
   const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin && origin !== env.APP_BASE_URL?.replace(/\/+$/, "")) throw fail("Analysis requests must come from this app.", 403);
+  const appBase = env.APP_BASE_URL?.replace(/\/+$/, "") || "";
+  // Browser cross-site fetches always send Origin; require it so scripts that
+  // strip it cannot skip the check. Same-origin requests (no Origin header)
+  // are still allowed for non-browser clients.
+  if (origin) {
+    if (origin !== new URL(request.url).origin && origin !== appBase) throw fail("Analysis requests must come from this app.", 403);
+  } else if (appBase && request.headers.get("referer")) {
+    if (new URL(request.headers.get("referer")).origin !== appBase) throw fail("Analysis requests must come from this app.", 403);
+  }
   const key = request.headers.get("cf-connecting-ip") || request.headers.get("x-analysis-client") || "local";
   if (env.ANALYSIS_RATE_LIMITER) {
     const result = await env.ANALYSIS_RATE_LIMITER.limit({ key });

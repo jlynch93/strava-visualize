@@ -86,7 +86,10 @@ async function respond(request, env, ctx) {
     const status = Number(error.status) || 500;
     if (status >= 500) {
       // Structured so Workers Logs can filter on it; never includes tokens.
-      console.error(JSON.stringify({ event: "request_failed", path: new URL(request.url).pathname, status, message: error.message }));
+      // The Garmin webhook secret lives in the last path segment, so redact it.
+      const path = new URL(request.url).pathname;
+      const logPath = path.startsWith("/webhooks/garmin/") ? "/webhooks/garmin/<redacted>" : path;
+      console.error(JSON.stringify({ event: "request_failed", path: logPath, status, message: error.message }));
     }
     // Errors without a status are unexpected; don't leak their internals.
     const message = error.status ? error.message : "Something went wrong on our side. Try again in a moment.";

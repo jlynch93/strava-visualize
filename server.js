@@ -138,7 +138,7 @@ async function start() {
       await writeResponse(res, jsonResponse(400, { error: error.message || "The request is not valid." }));
     }
   });
-  server.listen(port, () => {
+  server.listen(port, "127.0.0.1", () => {
     console.log(`Runlore is running at ${origin}`);
   });
 }
