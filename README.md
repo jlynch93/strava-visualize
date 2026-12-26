@@ -566,6 +566,34 @@ One-time setup on the runner machine (Linux):
 5. For AI review with Ollama: `ollama serve` running and the model pulled
    (`ollama pull <model>`), reachable from the runner.
 
+### Skipping CI
+
+GitHub skips every workflow when the head commit's message contains
+`[skip ci]` or `[ci skip]` (or `[no ci]`). Use it for changes the suites
+cannot fail on: static content such as `public/*.txt` or token files like
+`BingSiteAuth.xml`, README-only edits, and comment tweaks. Put the marker in
+the commit message, not the PR title, so every commit on the branch is
+covered:
+
+```sh
+git commit -m "Add Bing site verification token [skip ci]"
+```
+
+Two cautions:
+
+- Only skip for content changes. A one-line edit to `fitness-core.js`, a CSS
+  token, or a workflow YAML can still break the build, and the diff being
+  small is not the signal — what the file is.
+- A skipped pull request shows no checks. If a required check is ever
+  configured in branch protection, merge waits for it; run the workflow
+  manually (Actions → the workflow → Run workflow) before merging if so.
+
+One known gap: `tests/build.test.js` asserts the crawler files' contents, so
+editing `public/robots.txt`, `sitemap.xml`, `llms.txt` or `BingSiteAuth.xml`
+*can* fail CI — run it for those. The AI review already skips
+docs-and-images-only changes on its own, and `[skip review]` skips just that
+job; `[skip ci]` covers everything.
+
 ## Definition of done
 
 The dashboard is ready to ship when the selected training block, race goal,
