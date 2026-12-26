@@ -566,6 +566,59 @@ One-time setup on the runner machine (Linux):
 5. For AI review with Ollama: `ollama serve` running and the model pulled
    (`ollama pull <model>`), reachable from the runner.
 
+### Skipping CI
+
+GitHub skips every workflow when the head commit's message contains
+`[skip ci]` or `[ci skip]` (or `[no ci]`). Use it for changes the suites
+cannot fail on: static content such as `public/*.txt` or token files like
+`BingSiteAuth.xml`, README-only edits, and comment tweaks. Put the marker in
+the commit message, not the PR title, so every commit on the branch is
+covered:
+
+```sh
+git commit -m "Add Bing site verification token [skip ci]"
+```
+
+Two cautions:
+
+- Only skip for content changes. A one-line edit to `fitness-core.js`, a CSS
+  token, or a workflow YAML can still break the build, and the diff being
+  small is not the signal — what the file is.
+- A skipped pull request shows no checks. If a required check is ever
+  configured in branch protection, merge waits for it; run the workflow
+  manually (Actions → the workflow → Run workflow) before merging if so.
+
+One known gap: `tests/build.test.js` asserts the crawler files' contents, so
+editing `public/robots.txt`, `sitemap.xml`, `llms.txt` or `BingSiteAuth.xml`
+*can* fail CI — run it for those. The AI review already skips
+docs-and-images-only changes on its own, and `[skip review]` skips just that
+job; `[skip ci]` covers everything.
+
+### Commit messages
+
+Use [Conventional Commits](https://www.conventionalcommits.org/): a type
+prefix, an optional scope, then an imperative description.
+
+```text
+feat(fitness): add TSS to the readiness factors
+fix(races): keep the search window rolling with today
+docs: document the [skip ci] convention
+ci(review): pin nitpick to v3.26.1
+chore: bump dependencies
+```
+
+Types in use here: `feat` (new behaviour), `fix` (bug), `docs`, `ci`,
+`refactor`, `test`, `chore`. The scope is the area (`fitness`, `races`,
+`review`, `analysis`), matching what has been used historically. `BREAKING
+CHANGE` in the body (or a `!` after the type) marks an incompatible change;
+the `private` package has no published version to bump, but the prefixes map
+onto SemVer if it ever does — `feat` minor, `fix` patch, breaking major.
+
+The subject describes the change, not the act of committing: no "update
+files", "fix stuff", or trailing periods. A `[skip ci]` marker goes at the
+end of the subject line (see above). Commit bodies explain *why*; the diff
+already explains *what*.
+
 ## Definition of done
 
 The dashboard is ready to ship when the selected training block, race goal,

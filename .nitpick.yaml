@@ -1,4 +1,7 @@
 # nitpick configuration (AI review, see .github/workflows/nitpick.yml).
+# Commit/PR subjects in this repo follow Conventional Commits (see README,
+# "Commit messages"); flag subjects missing a type prefix or using a type
+# this project does not use (feat/fix/docs/ci/refactor/test/chore).
 # Written by "nitpick init", then given this project's own review instructions.
 #
 # Every value here is already the shipped default, except the model and
