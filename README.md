@@ -684,6 +684,24 @@ receive with your keys.
 stores and sends, including the operator (Runlore, Ohio, USA) and the privacy
 contact. Garmin requires one. Update it whenever data handling changes.
 
+### Public pages and crawler files
+
+The dashboard renders client-side, so `/robots.txt`, `/sitemap.xml` and
+`/llms.txt` are real files in `public/` rather than Worker routes — without them
+the `not_found_handling: single-page-application` fallback returns
+`index.html` with a 200 and a crawler reads HTML where it expected a manifest.
+`public/guide.html` (served at `/guide`) is the one page with server-rendered
+prose: it documents the formulas and limits behind every metric the app shows.
+Because it quotes real numbers, `tests/build.test.js` asserts that each figure
+it states still matches `public/fitness-core.js` and `public/training-core.js`;
+change a time constant or a readiness weight without updating the guide and the
+build test fails.
+
+`index.html` also carries JSON-LD (`Organization`, `WebSite`,
+`SoftwareApplication`) and a `<noscript>` fallback, since `body.is-loading` is
+only cleared by `script.js` and a crawler or a no-JS visitor would otherwise see
+a permanent loading state.
+
 ## Production
 
 ### Account-synced settings

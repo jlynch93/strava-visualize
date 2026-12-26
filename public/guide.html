@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#eef2ec">
+    <title>How Runlore reads your training · Runlore</title>
+    <meta name="description" content="How Runlore calculates fitness, fatigue, form, load ramp, VO2 max and race predictions from your Strava or Garmin runs — the formulas, the time windows, and the limits of each estimate.">
+    <link rel="canonical" href="https://runlore.app/guide">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Runlore">
+    <meta property="og:title" content="How Runlore reads your training">
+    <meta property="og:description" content="The formulas and time windows behind Runlore's fitness, fatigue, form and race predictions.">
+    <meta property="og:url" content="https://runlore.app/guide">
+    <meta property="og:image" content="https://runlore.app/brand/og-image.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <style>
+      :root {
+        --paper: oklch(96.8% 0.012 135);
+        --surface: oklch(99% 0.008 135);
+        --surface-muted: oklch(95.2% 0.015 137);
+        --ink: oklch(20% 0.035 226);
+        --ink-strong: oklch(14% 0.038 226);
+        --ink-soft: oklch(39% 0.03 226);
+        --ink-faint: oklch(54% 0.024 226);
+        --rule: oklch(79% 0.018 150);
+        --rule-strong: oklch(60% 0.026 184);
+        --accent: oklch(88% 0.21 116);
+        --teal: oklch(52% 0.105 190);
+        --blue: oklch(52% 0.12 258);
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: Aptos, "Segoe UI Variable", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+        line-height: 1.6;
+      }
+      main { max-width: 760px; margin: 0 auto; padding: 40px 16px 64px; }
+      .site-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 36px; }
+      .lockup { display: inline-flex; align-items: center; gap: 9px; color: var(--ink-strong); text-decoration: none; }
+      .lockup img { width: 28px; height: 28px; }
+      .lockup span { font-size: 1.2rem; font-weight: 780; letter-spacing: -0.035em; }
+      .back { color: var(--ink-soft); font-size: .9rem; }
+      h1 { margin: 0 0 6px; color: var(--ink-strong); font-size: clamp(2rem, 5vw, 2.6rem); line-height: 1.1; }
+      .lede { margin: 0 0 8px; color: var(--ink-soft); }
+      h2 {
+        margin: 40px 0 10px;
+        padding-top: 14px;
+        border-top: 2px solid var(--accent);
+        color: var(--ink-strong);
+        font-size: 1.25rem;
+      }
+      h3 { margin: 22px 0 6px; font-size: 1rem; color: var(--ink-strong); }
+      p, li { max-width: 68ch; }
+      ul, ol { padding-left: 1.2rem; }
+      li { margin: 4px 0; }
+      a { color: var(--blue); }
+      a:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+      dl { margin: 16px 0; }
+      dt { color: var(--ink-strong); font-weight: 700; margin-top: 14px; }
+      dd { margin: 2px 0 0 0; padding-left: 0; max-width: 68ch; }
+      code {
+        font-size: .88em;
+        background: var(--surface-muted);
+        border: 1px solid var(--rule);
+        padding: 1px 4px;
+      }
+      pre {
+        overflow-x: auto;
+        margin: 12px 0;
+        padding: 12px 14px;
+        border: 1px solid var(--rule);
+        border-left: 3px solid var(--teal);
+        background: var(--surface);
+        font-size: .84rem;
+        line-height: 1.5;
+      }
+      pre code { border: 0; background: none; padding: 0; }
+      .limits {
+        margin: 14px 0;
+        padding: 12px 14px;
+        border: 1px solid var(--rule);
+        background: var(--surface);
+        font-size: .9rem;
+      }
+      .limits strong { color: var(--ink-strong); }
+      table { width: 100%; border-collapse: collapse; background: var(--surface); font-size: .9rem; }
+      .table-wrap { overflow-x: auto; }
+      th, td { padding: 10px 12px; border: 1px solid var(--rule); text-align: left; vertical-align: top; }
+      th { color: var(--ink-strong); }
+      footer { margin-top: 48px; color: var(--ink-faint); font-size: .85rem; }
+    </style>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Article",
+        "headline": "How Runlore reads your training",
+        "description": "How Runlore calculates fitness, fatigue, form, load ramp, VO2 max and race predictions from Strava or Garmin runs.",
+        "dateModified": "2026-12-26",
+        "isPartOf": { "@type": "WebSite", "name": "Runlore", "url": "https://runlore.app/" },
+        "publisher": { "@type": "Organization", "name": "Runlore", "url": "https://runlore.app/" },
+        "mainEntityOfPage": "https://runlore.app/guide"
+      }
+    </script>
+  </head>
+  <body>
+    <main>
+      <header class="site-head">
+        <a class="lockup" href="/"><img src="/brand/runlore-mark.svg" alt=""><span>runlore</span></a>
+        <a class="back" href="/">← Back to the app</a>
+      </header>
+
+      <h1>How Runlore reads your training</h1>
+      <p class="lede">
+        Runlore connects to Strava or Garmin and turns your run history into a few numbers:
+        fitness, fatigue, form, a readiness score and a predicted race time. This page is the
+        honest version of those numbers — how each is calculated, what window it uses, and where
+        it stops being trustworthy. Every figure below matches the calculations in the app.
+      </p>
+      <p>
+        Runlore works from data you already have. It never posts, edits or deletes anything in
+        your Strava or Garmin account. If you would rather not connect an account at all, you can
+        import a GPX or FIT file in the browser and the same readings are computed locally.
+      </p>
+
+      <h2>Training load: what a run is worth</h2>
+      <p>
+        Every other metric is built from a per-run <strong>load</strong> score, so it is worth
+        understanding first. Load is calibrated so that <strong>one hour at lactate threshold is
+        100 load points</strong>. Which formula applies depends on what your watch recorded:
+      </p>
+      <dl>
+        <dt>Runs with heart rate</dt>
+        <dd>
+          Banister TRIMP. Your average heart rate is converted to a fraction of heart rate reserve
+          (your resting and maximum rates, which you set in your profile), then scaled so an hour at
+          88% of reserve — the threshold intensity — is 100 points.
+        </dd>
+        <dt>Runs without heart rate</dt>
+        <dd>
+          Pace relative to your threshold pace, squared. Run faster than your own threshold and the
+          score rises quickly; run easy and it stays low. If Runlore cannot estimate a threshold
+          pace yet, the run falls back to duration at an assumed easy intensity.
+        </dd>
+      </dl>
+      <p>
+        Load is deliberately intensity-aware. An hour of easy jogging costs far less than an hour at
+        threshold, which is why two runs of the same distance can change your fitness by different
+        amounts.
+      </p>
+
+      <h2>Fitness, fatigue and form</h2>
+      <p>
+        These three come from a pair of exponentially-weighted moving averages of daily load —
+        the model popularised by Walter Banister and used in similar form by TrainingPeaks.
+        Fitness is the slow average and represents what you have built up; fatigue is the fast
+        average and represents what you have just done.
+      </p>
+      <pre><code>fitness += (load - fitness) * (1 - e^(-1/42))   // 42-day time constant
+fatigue += (load - fatigue) * (1 - e^(-1/7))    //  7-day time constant
+form     = fitness - fatigue                    // for that day</code></pre>
+      <dl>
+        <dt>Fitness — the 42-day load</dt>
+        <dd>
+          A long-window average of your training. It rises slowly and takes weeks to fall, which is
+          why fitness keeps changing on rest days. Fitness is a relative score in your own account,
+          not a league-table number: only your trend over time means anything.
+        </dd>
+        <dt>Fatigue — the 7-day load</dt>
+        <dd>
+          A short-window average that responds within days. Fatigue is not damage; it is the reason
+          a hard week is followed by a strong run.
+        </dd>
+        <dt>Form — fitness minus fatigue</dt>
+        <dd>
+          A freshness reading, usually a small number next to much larger fitness and fatigue
+          figures. Form is <em>how fresh you are walking into a day</em>, computed from the previous
+          day's averages. Form alone is meaningless without its scale — which is why Runlore labels
+          it as a ratio of your own fitness instead of a raw value.
+        </dd>
+      </dl>
+      <p>Form is banded by dividing it by your fitness (floored at 10 so the ratio stays sane):</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Form ÷ fitness</th><th>Label</th><th>What Runlore means by it</th></tr></thead>
+          <tbody>
+            <tr><td>above 0.25</td><td>Very fresh</td><td>Fitness may be fading if this lasts</td></tr>
+            <tr><td>0.05 to 0.25</td><td>Fresh</td><td>Absorbed recent training</td></tr>
+            <tr><td>−0.10 to 0.05</td><td>Balanced</td><td>Fatigue and fitness in step</td></tr>
+            <tr><td>−0.30 to −0.10</td><td>Productive fatigue</td><td>Building, recovery needed soon</td></tr>
+            <tr><td>below −0.30</td><td>Overreaching</td><td>Fatigue well above fitness</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="limits">
+        <strong>What this cannot tell you.</strong> The model infers adaptation from workload alone.
+        It does not know your sleep, illness, stress, or life. Negative form is not injury warning
+        and positive form is not a guarantee. Runlore treats it as one input among several and
+        never as medical advice.
+      </div>
+
+      <h2>Readiness to train</h2>
+      <p>
+        Readiness is a 0–100 score meant to answer one question: is today a good day to push?
+        It is a weighted blend of up to five transparent factors. Each is scored 0–100, and any
+        factor Runlore cannot compute is dropped and the remaining weights renormalised — so a
+        missing heart-rate profile lowers the score's confidence rather than inventing a value.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Factor</th><th>Weight</th><th>How it is scored</th></tr></thead>
+          <tbody>
+            <tr><td>Form</td><td>40%</td><td>The form band above, judged against what is normal for your current training phase</td></tr>
+            <tr><td>Training cycle</td><td>20%</td><td>Where you sit relative to a saved race: recovery, taper, race week, race day</td></tr>
+            <tr><td>Load ramp</td><td>25%</td><td>This week's load against your 4-week average (see below)</td></tr>
+            <tr><td>Since last hard run</td><td>20%</td><td>Under 24 hours scores low, 24–48 hours mid, over 48 hours high</td></tr>
+            <tr><td>Your check-in</td><td>15%</td><td>Your own 1–5 feeling, reduced further if you flag sleep, soreness or stress</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Two design choices worth naming. First, the check-in counts: self-reported feeling is
+        evidence, not noise, and it outweighs nothing on its own. Second, the phase target — being
+        tired during a base block is scored differently from being tired in race week, because the
+        same number means different things at different points in a build.
+      </p>
+
+      <h2>Load ramp: the 0.8–1.3 range</h2>
+      <p>
+        Load ramp is an acute:chronic workload ratio (ACWR) — this week's total load divided by your
+        28-day weekly average. Runlore shows a steady range of <strong>0.8 to 1.3</strong> and flags
+        anything above 1.5 as spiking.
+      </p>
+      <div class="limits">
+        <strong>A caveat the research argues about.</strong> ACWR is widely used and widely
+        criticised; several studies find the "sweet spot" is partly a statistical artefact of how the
+        ratio is built. Runlore shows it as a description of your recent change in volume, not as a
+        predictive injury score, and pairs it with the other readiness factors rather than leaning on
+        it.
+      </div>
+      <p>
+        Separately, the overview reports a simpler <strong>ramp rate</strong>: the percentage change
+        in distance between your last two complete calendar weeks and the two before them. It is
+        plain arithmetic on distance, and it is labelled with its own definition wherever it appears.
+      </p>
+
+      <h2>VO2 max and race predictions</h2>
+      <p>
+        Two independent estimates, kept apart on purpose:
+      </p>
+      <dl>
+        <dt>VO2 max from heart rate</dt>
+        <dd>
+          From a run's average heart rate, speed and elevation gain, using the standard first-max
+          relationship. Runlore only accepts a run for this if it is at least 3 km, over 20 minutes,
+          not a trail run, and inside a plausible heart-rate and speed range — so warm-up jogs and
+          bad heart-rate artefacts are excluded rather than averaged in.
+        </dd>
+        <dt>VDOT from performance</dt>
+        <dd>
+          Derived from race effort alone: how hard you worked for a distance and time. This is the
+          Daniels-style approach, and it works without any heart-rate data.
+        </dd>
+      </dl>
+      <p>
+        The headline VO2 max figure is a rolling estimate over a 42-day window — for each day, the
+        75th percentile of that window's per-run estimates. Taking a high percentile rather than a
+        mean is deliberate: heat, cardiac drift, hills and a bad day all push individual estimates
+        down, so the average understates your ceiling. The result is shown with its source and its
+        change over six weeks.
+      </p>
+      <p>
+        Predicted race times come from your VDOT, solving for the pace at which that VDOT would
+        produce the distance in question. Training paces follow the same curve at standard effort
+        fractions. Both are predictions from past efforts, and both assume conditions, course and
+        durability roughly match what produced them.
+      </p>
+      <div class="limits">
+        <strong>Where predictions break down.</strong> A VDOT derived from a 5K does not reliably
+        predict a marathon: durability, fueling and thermal load are not in the model. Runlore
+        widens its estimate toward recent performance when it has both a heart-rate and a
+        performance reading, and it says which source it used.
+      </div>
+
+      <h2>Race search and projected place</h2>
+      <p>
+        Runlore searches upcoming races through RunSignup and ACTIVE.com. For a race you add, it
+        reads that race's public past results and projects where you would finish, using your
+        predicted time for the distance and the age-grading of the field.
+      </p>
+      <p>
+        Only the race is named in that request. Your predicted time, birth year and gender are never
+        sent to the race site, and the results Runlore keeps are finish times, gender and age — never
+        names. The projection compares you to a field, not to a clock, so a deep field moves your
+        place without changing your time.
+      </p>
+
+      <h2>What Runlore does not do</h2>
+      <ul>
+        <li><strong>It is not a coach.</strong> Nothing here prescribes a workout for your physiology or diagnoses a problem. It describes your own history back to you.</li>
+        <li><strong>It is not medical advice.</strong> Load, form and readiness are workload inferences. Persistent pain or a falling performance deserves a professional, not a dashboard.</li>
+        <li><strong>It does not compare you to other runners by default.</strong> Fitness, fatigue and form are meaningful against your own history, not against someone else's.</li>
+        <li><strong>It does not train on your data.</strong> The coach's read runs on Runlore's own server, and the metrics above are computed in your browser.</li>
+      </ul>
+
+      <h2>Where to read more</h2>
+      <ul>
+        <li><a href="/">Open the dashboard</a> — connect Strava or Garmin, or import a file.</li>
+        <li><a href="/privacy">Privacy policy</a> — exactly what is stored, sent, and kept.</li>
+      </ul>
+
+      <footer>
+        Garmin and Garmin Connect are trademarks of Garmin Ltd. or its subsidiaries. Strava is a trademark of Strava, Inc.
+        Runlore is not affiliated with or endorsed by Garmin or Strava.
+      </footer>
+    </main>
+  </body>
+</html>
