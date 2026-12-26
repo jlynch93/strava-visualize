@@ -205,9 +205,18 @@ test("how a run felt is saved with it and shows in the ledger", async ({ page })
   await expect(feel).toBeVisible();
   await feel.locator(".rpe-scale label", { hasText: /^7$/ }).click();
   await expect(feel.locator("#runFeelWord")).toHaveText("7 · Hard");
+  // Answering collapses the prompt to its saved summary.
+  await expect(feel).toHaveClass(/answered/);
+  await expect(feel.locator("#runFeelNote")).toBeHidden();
+  await feel.locator(".run-feel-edit").click();
+  await expect(feel).not.toHaveClass(/answered/);
+  // Typing in the note field alone does not save; the next change event does.
   await feel.locator("#runFeelNote").fill("Windy last mile");
-  await feel.locator("#runFeelNote").blur();
-  await expect(feel.locator(".run-feel-status")).toHaveText("Saved");
+  await expect(feel.locator(".run-feel-saved-note")).toHaveText("");
+  await feel.locator(".rpe-scale label", { hasText: /^7$/ }).click();
+  await expect(feel).toHaveClass(/answered/);
+  await expect(feel.locator("#runFeelWord")).toHaveText("7 · Hard");
+  await expect(feel.locator(".run-feel-saved-note")).toHaveText("Windy last mile");
   await page.keyboard.press("Escape");
   const chip = page.locator("#activityRows tr").first().locator(".feel-chip");
   await expect(chip).toContainText("RPE 7");
