@@ -8,7 +8,10 @@ const origin = `http://127.0.0.1:${port}`;
 
 module.exports = defineConfig({
   testDir: "./tests/e2e",
-  timeout: 30_000,
+  // The theme-contrast tests run axe over every view on a loaded history; on a
+  // busy self-hosted runner under Firefox they exceeded 30s. Only CI gets the
+  // extra headroom, so a slow test still fails fast locally.
+  timeout: process.env.CI ? 60_000 : 30_000,
   fullyParallel: true,
   workers: process.env.CI ? 4 : undefined,
   forbidOnly: Boolean(process.env.CI),
