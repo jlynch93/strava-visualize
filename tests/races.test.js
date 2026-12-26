@@ -164,27 +164,36 @@ test("RunSignup calls carry the API caller registration when it is configured", 
   } finally { globalThis.fetch = realFetch; }
 });
 
-// A response in the shape ACTIVE's Activity Search API v2 documents.
-const activeSample = (from) => ({
+// The year the race-search sample's dates belong to. The search window runs
+// from today to the same date next year, so a fixed calendar date eventually
+// falls behind `from`. The sample's dates are fixed at Nov 26 - Dec 10; before
+// November they belong to the current year, from November on to the next year,
+// which keeps them ahead of today and inside the window whatever day the test
+// runs.
+const sampleYear = (now) => (now.getUTCMonth() >= 10 ? now.getUTCFullYear() + 1 : now.getUTCFullYear());
+// A response in the shape ACTIVE's Activity Search API v2 documents. `year`
+// drives every date so the fixture stays inside the search window, which starts
+// at today: fixed 2026 dates fall behind `from` once 2026 is over.
+const activeSample = (year) => ({
   total_results: 4, items_per_page: 25, start_index: 0,
   results: [
-    { assetGuid: "a1", assetName: "Columbus Turkey Trot 2026", activityStartDate: `${from.slice(0, 4)}-11-26T08:00:00`, activityEndDate: `${from.slice(0, 4)}-11-26T11:00:00`,
+    { assetGuid: "a1", assetName: `Columbus Turkey Trot ${year}`, activityStartDate: `${year}-11-26T08:00:00`, activityEndDate: `${year}-11-26T11:00:00`,
       place: { cityName: "Columbus", stateProvinceCode: "OH" }, registrationUrlAdr: "http://www.active.com/columbus-oh/running/turkey-trot-2026",
       assetAttributes: [{ attribute: { attributeType: "Distance (running)", attributeValue: "5K" } }, { attribute: { attributeType: "Distance (running)", attributeValue: "10K" } }] },
-    { assetGuid: "a2", assetName: "Lakefront Half Marathon", activityStartDate: `${from.slice(0, 4)}-12-06T07:30:00`, place: { cityName: "Cleveland", stateProvinceCode: "OH" },
+    { assetGuid: "a2", assetName: "Lakefront Half Marathon", activityStartDate: `${year}-12-06T07:30:00`, place: { cityName: "Cleveland", stateProvinceCode: "OH" },
       urlAdr: "https://www.active.com/cleveland-oh/running/lakefront-half", assetComponents: [{ assetName: "Half Marathon" }, { assetName: "Kids Dash 100m" }] },
-    { assetGuid: "a3", assetName: "Virtual Turkey Trot", activityStartDate: `${from.slice(0, 4)}-11-26T08:00:00` },
-    { assetGuid: "a4", assetName: "Winter Running Club Membership", activityStartDate: `${from.slice(0, 4)}-12-01T00:00:00`, activityEndDate: `${Number(from.slice(0, 4)) + 1}-03-01T00:00:00` },
-    { assetGuid: "a5", assetName: "Spam link race", activityStartDate: `${from.slice(0, 4)}-12-10T08:00:00`, registrationUrlAdr: "https://evil.example/register" }
+    { assetGuid: "a3", assetName: "Virtual Turkey Trot", activityStartDate: `${year}-11-26T08:00:00` },
+    { assetGuid: "a4", assetName: "Winter Running Club Membership", activityStartDate: `${year}-12-01T00:00:00`, activityEndDate: `${year + 1}-03-01T00:00:00` },
+    { assetGuid: "a5", assetName: "Spam link race", activityStartDate: `${year}-12-10T08:00:00`, registrationUrlAdr: "https://evil.example/register" }
   ]
 });
 
 test("ACTIVE listings become races with distances, place and an active.com link", async () => {
   const { normalizeActiveRaces } = await racesPromise;
-  const year = new Date().getFullYear();
+  const year = sampleYear(new Date());
   const window = { from: `${year}-01-01`, to: `${year}-12-31` };
-  const races = normalizeActiveRaces(activeSample(window.from), window);
-  assert.deepEqual(races.map((race) => race.name), ["Columbus Turkey Trot 2026", "Lakefront Half Marathon", "Spam link race"]);
+  const races = normalizeActiveRaces(activeSample(year), window);
+  assert.deepEqual(races.map((race) => race.name), [`Columbus Turkey Trot ${year}`, "Lakefront Half Marathon", "Spam link race"]);
   const trot = races[0];
   assert.equal(trot.source, "ACTIVE");
   assert.equal(trot.date, `${year}-11-26`);
@@ -213,8 +222,23 @@ test("race search adds ACTIVE when its key is set, and survives one source faili
   let activeStatus = 200;
   globalThis.fetch = async (input) => {
     const url = new URL(String(input)); calls.push(url);
-    if (url.hostname === "api.amp.active.com") return activeStatus === 200 ? Response.json(activeSample(new Date().toISOString().slice(0, 10))) : new Response("nope", { status: activeStatus });
-    return new Response(JSON.stringify(fixture), { headers: { "content-type": "application/json" } });
+    if (url.hostname === "api.amp.active.com") return activeStatus === 200 ? Response.json(activeSample(sampleYear(new Date()))) : new Response("nope", { status: activeStatus });
+    // The fixture's dates are fixed calendar days; roll the 2026 ones into the
+    // next year so they stay inside the search window (today .. today + 1
+    // year) whatever day the test runs. start_time is "M/D/YYYY HH:MM", so the
+    // year part carries a time suffix and must be compared as a number prefix.
+    // Older dates (2024-2025, past editions) are left alone.
+    const runsignup = JSON.parse(JSON.stringify(fixture));
+    for (const item of runsignup.races || []) {
+      for (const event of item.race?.events || []) {
+        const [m, d, rest] = String(event.start_time || "").split("/");
+        const year = Number(String(rest).slice(0, 4));
+        if (year === 2026) event.start_time = `${m}/${d}/${year + 1}${String(rest).slice(4)}`;
+      }
+      if (item.race?.next_date) item.race.next_date = String(item.race.next_date).replace("/2026", "/2027");
+      if (item.race?.next_end_date) item.race.next_end_date = String(item.race.next_end_date).replace("/2026", "/2027");
+    }
+    return new Response(JSON.stringify(runsignup), { headers: { "content-type": "application/json" } });
   };
   try {
     // No key: RunSignup only, and ACTIVE is never called.
