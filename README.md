@@ -594,6 +594,31 @@ editing `public/robots.txt`, `sitemap.xml`, `llms.txt` or `BingSiteAuth.xml`
 docs-and-images-only changes on its own, and `[skip review]` skips just that
 job; `[skip ci]` covers everything.
 
+### Commit messages
+
+Use [Conventional Commits](https://www.conventionalcommits.org/): a type
+prefix, an optional scope, then an imperative description.
+
+```text
+feat(fitness): add TSS to the readiness factors
+fix(races): keep the search window rolling with today
+docs: document the [skip ci] convention
+ci(review): pin nitpick to v3.26.1
+chore: bump dependencies
+```
+
+Types in use here: `feat` (new behaviour), `fix` (bug), `docs`, `ci`,
+`refactor`, `test`, `chore`. The scope is the area (`fitness`, `races`,
+`review`, `analysis`), matching what has been used historically. `BREAKING
+CHANGE` in the body (or a `!` after the type) marks an incompatible change;
+the `private` package has no published version to bump, but the prefixes map
+onto SemVer if it ever does — `feat` minor, `fix` patch, breaking major.
+
+The subject describes the change, not the act of committing: no "update
+files", "fix stuff", or trailing periods. A `[skip ci]` marker goes at the
+end of the subject line (see above). Commit bodies explain *why*; the diff
+already explains *what*.
+
 ## Definition of done
 
 The dashboard is ready to ship when the selected training block, race goal,
