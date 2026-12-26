@@ -160,8 +160,9 @@ function buildInsightPrompt(input) {
     "Do not prescribe a next-week plan from historical windows. Explain the observed window only.",
     "Write athlete-facing prose, not labels, placeholders, plans, or a data dump.",
     "Summary: 1-2 sentences connecting at least two metrics.",
-    "Observations: 3 distinct trends or comparisons; do not merely list individual runs. When citing a run, use its supplied date and name.",
-    "Do not invent numbers or diagnose health, injury, overtraining, or readiness."
+    "Observations: exactly 3 distinct trends or comparisons, each with a title and a non-empty detail; do not merely list individual runs. When citing a run, use its supplied date and name.",
+    "Do not invent numbers or diagnose health, injury, overtraining, or readiness.",
+    "Reply with one JSON object and nothing else: {\"summary\": string, \"observations\": [{\"title\": string, \"detail\": string, \"tone\": \"positive\" | \"neutral\" | \"caution\"}]} with 3 to 4 observations."
   ].join("\n");
 }
 
@@ -244,6 +245,7 @@ function buildRunDigestPrompt(input) {
     weatherLine,
     "Keep it genuinely brief: headline is 4 to 10 words and states the main takeaway; digest is exactly one plain-language sentence of at most 24 words; evidence is exactly 2 short fact cards with labels of 1 to 3 words. Prefer specific run facts over generic encouragement.",
     "Example shape only: headline 'Comfortable pace, lighter load'; digest 'You ran slightly faster than comparable efforts while carrying less load per mile.'; evidence labels 'Pace' and 'Load'. Do not copy this example unless the supplied facts support it.",
+    "Reply with one JSON object and nothing else: {\"headline\": string, \"digest\": string, \"evidence\": [{\"label\": string, \"detail\": string, \"tone\": \"positive\" | \"neutral\" | \"caution\"}]} with 2 to 3 evidence cards.",
     "Training load means moving duration in minutes throughout these facts; load per mile is minutes per mile, not a physiological strain score. Do not infer fatigue from slower pace. Do not invent values, calculate new ratios or percentages, reverse comparison directions, infer workout intent, diagnose health, injury, overtraining, readiness, or make medical claims. Only call the run faster, slower, higher, or lower when it exactly agrees with the explicit comparison sentences. Weather is modeled context, not a causal explanation."
   ].join("\n");
 }
@@ -290,20 +292,19 @@ async function requestInsight(input, env = {}, signal) {
       // Two spellings of "answer without thinking first": llama.cpp's and Ollama's.
       chat_template_kwargs: { enable_thinking: false },
       reasoning_effort: "none",
-      response_format: {
-        type: "json_schema",
-        json_schema: {
-          name: isRunDigest ? "run_digest" : "training_insight",
-          strict: true,
-          schema: isRunDigest ? RUN_DIGEST_SCHEMA : INSIGHT_SCHEMA
-        }
-      },
+      // Not json_schema: llama.cpp's json_schema support rejects schemas with
+      // enum-typed properties (HTTP 400), and the prompts below already pin
+      // the tone words. json_object keeps the answer parseable on every
+      // server; normalizeInsight and normalizeRunDigest validate the shape.
+      response_format: { type: "json_object" },
       messages: [
         { role: "system", content: isRunDigest ? "Concise, grounded running coach. Return only schema-valid JSON." : "Concise running analyst. Return only schema-valid JSON." },
         { role: "user", content: isRunDigest ? buildRunDigestPrompt(input) : buildInsightPrompt(input) }
       ],
       temperature: 0.1,
-      max_tokens: isRunDigest ? 360 : 480
+      // Reasoning models spend tokens on reasoning_content before the JSON
+      // answer; the previous budgets ran out mid-thought and left content "".
+      max_tokens: isRunDigest ? 1200 : 1600
     }),
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(120_000)]) : AbortSignal.timeout(120_000)
   });

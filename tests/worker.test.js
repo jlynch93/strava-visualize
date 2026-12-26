@@ -347,7 +347,11 @@ test("Worker applies streamed input limits and shared analysis normalization", a
   assert.equal(result.model, "qwen4-35b-uncensored"); assert.match(result.insight.nextStep, /Plan view/);
   assert.equal(sent.url, "https://ollama.runlore.app/v1/chat/completions");
   assert.equal(sent.headers.authorization, "Bearer test-key");
-  assert.equal(JSON.parse(sent.body).response_format.type, "json_schema");
+  // llama.cpp's json_schema support rejects enum-typed properties; the app
+  // asks for json_object and validates the shape afterwards instead.
+  const sentBody = JSON.parse(sent.body);
+  assert.equal(sentBody.response_format.type, "json_object");
+  assert.match(sentBody.messages.at(-1).content, /\{"summary": string, "observations"/);
   assert.doesNotMatch(JSON.stringify(result), /test-key/);
 
   const noKey = await worker.fetch(request(input), configuredEnv());
