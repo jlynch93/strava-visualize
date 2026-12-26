@@ -51,6 +51,11 @@ test("crawler files ship in the build and point crawlers at the real pages", () 
     assert.ok(html.includes(`<link rel="canonical" href="${canonical}">`), `${file} is missing its canonical link`);
   }
 
+  // Bing site verification: the token file must ship at the site root, or the
+  // SPA fallback answers Bing's check with HTML and verification fails silently.
+  const bing = fs.readFileSync(path.join(output, "BingSiteAuth.xml"), "utf8");
+  assert.match(bing, /<users>\s*<user>[A-F0-9]{32}<\/user>\s*<\/users>/);
+
   // Everything the sitemap and llms.txt advertise must resolve, or a crawler
   // gets the SPA fallback's index.html with a 200 instead of the page.
   for (const [, page] of sitemap.matchAll(/<loc>https:\/\/runlore\.app\/([^<]*)<\/loc>/g)) {
