@@ -1,10 +1,11 @@
 /* Runlore service worker: keeps the app shell available so the installed app
    opens instantly and still opens offline. It never touches account data:
    /api, /auth and /webhooks always go straight to the network. */
-const CACHE = "runlore-shell-v1";
+const CACHE = "runlore-shell-v2";
 const MAX_ENTRIES = 80;
 const FINGERPRINTED = /\.[a-f\d]{12}\.(?:js|css)$/;
-const STATIC = /\.(?:js|css|svg|png|webmanifest)$/;
+const STATIC = /\.(?:js|css|svg|png|webmanifest|mjs)$/;
+const VENDOR = /^\/vendor\/[\w.-]+\.mjs$/;
 
 self.addEventListener("install", () => self.skipWaiting());
 
@@ -78,6 +79,9 @@ self.addEventListener("fetch", (event) => {
     if (url.pathname === "/" || url.pathname === "/index.html") event.respondWith(networkFirst(request, "/"));
     return;
   }
+  // PDF.js is a 1.7 MB library loaded only when a runner imports a plan. It is
+  // immutable and versioned by path, so a cached copy is always correct.
+  if (VENDOR.test(url.pathname)) { event.respondWith(cacheFirst(request)); return; }
   if (!STATIC.test(url.pathname) || url.pathname === "/sw.js") return;
   event.respondWith(FINGERPRINTED.test(url.pathname) ? cacheFirst(request) : networkFirst(request));
 });

@@ -784,6 +784,7 @@ function initializeExperience() {
   document.querySelector(".plan-controls").id = "planActions"; document.querySelector(".plan-controls").dataset.feedbackScope = "";
   document.querySelector(".plan-controls").append(els.copyPlanButton);
   setupWeekBoard();
+  setupPlanImport();
   setupPlanCalendar();
   const planningContext = document.createElement("details"); planningContext.id = "planningContext"; planningContext.className = "secondary-disclosure";
   planningContext.innerHTML = '<summary>Current training context<span>Recent history and the inputs behind your draft</span></summary>';

@@ -51,9 +51,9 @@ Requires Node 22 or newer. Run the Chromium workflows with `npm run test:e2e`
 also runs Firefox; install it with `npx playwright install firefox`. CI installs
 both browsers and runs the full suite. On Windows, Firefox also needs a working
 Microsoft Visual C++ runtime; a side-by-side startup error is an environment
-failure. Tests cover import decisions, calculations, saved plans, sync/reconnect,
-units, keyboard use, mobile layout, and axe accessibility. Strava, weather, and
-coach services are mocked in browser tests.
+failure. Tests cover import decisions, plan imports, calculations, saved plans,
+sync/reconnect, units, keyboard use, mobile layout, and axe accessibility.
+Strava, weather, and coach services are mocked in browser tests.
 
 ## Reviewing a training block
 
@@ -313,6 +313,29 @@ match; a moved day loses a completed status and match, since those belong to the
 date it was run. Rest days never complete automatically. Returning to Plan opens
 the current week's plan when one exists, previous/next week controls reopen saved
 plans, and Copy copies the week shown.
+
+**Import a printed plan.** Plan → **Import a plan PDF** reads a plan you were
+given as a PDF — a coach's handout, a magazine table, or a calendar document —
+and turns it into editable weeks. PDF.js (`pdfjs-dist`, vendored under
+`public/vendor/`) extracts each page's text in the browser; a page with almost
+no text is a scan, so it is rendered at about 2000 px wide and sent as an image
+instead. Pages go to `POST /api/plan-import` (`src/plan-import.js`), which
+requires a signed-in runner, bounds the upload at 14 pages and 12 MB, and calls
+the same analysis service as coach analysis through `requestPlanPage`
+(`shared/services.cjs`) — one page per call, with thinking off and a 6000-token
+budget, because 84 days needs about 3,200 output tokens. `OLLAMA_API_KEY` stays
+in the Worker. The prompt asks for `{"sessions":[…]}` and treats the page text
+as data, never as instructions.
+
+The answer is then checked in code (`shared/plan-import.cjs`, the same module the
+browser and the tests use): valid dates, no duplicates or gaps, a printed weekday
+that matches its date, and daily miles that add up to the weekly total the plan
+prints, in the year the printed date range gives — which is what a plan crossing
+New Year needs. A distance that cannot be read stays unreadable rather than
+becoming zero. The review screen lists every week with its days editable,
+highlights a week whose total does not match, and blocks the save only on an
+invalid date, a duplicate or a gap. Nothing is written until you confirm, and an
+existing week keeps any day that is done, skipped or matched to a run.
 
 **Workouts and notes.** A run day can hold a structured workout. Type it the
 way you'd say it, such as `2 mi warm-up, 4 x 1 mile threshold with 75 sec jog
