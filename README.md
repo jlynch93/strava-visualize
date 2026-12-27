@@ -304,6 +304,12 @@ its session (rest, easy, steady, quality, long or race), adjust the distance wit
 the −/+ buttons, set it planned, done or skipped, match a recorded run, or move it
 to another day, which swaps the two. Run days have a **Mark done** button on the
 board itself, and on a computer you can drag one day onto another to swap them.
+A run recorded on a planned day is matched to it by itself as soon as the run is
+loaded: the day is marked done and takes the distance you ran, with the planned
+distance next to it. With several runs on one day, the one closest to the planned
+distance is used. Rest and skipped days are left alone, only saved weeks are
+matched, and a match you remove does not come back. The **This week** card keeps
+measuring against the planned distances.
 Changes save as you make them: the first edit turns the suggested draft into your
 plan for that week (**Keep this plan** saves it unchanged), and later goal changes
 do not rewrite it. **Reset to suggestion** returns the week to the current draft

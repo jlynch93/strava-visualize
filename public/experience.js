@@ -172,6 +172,50 @@ function selectedPlanStart() {
 function adjustedPlanMiles(intent, target) { return target * (intent === "recover" ? .775 : intent === "build" ? 1.04 : .95); }
 function planKey() { return localDateValue(selectedPlanStart()); }
 function savePlans() { return persist("run-trends-plans-v1", acceptedPlans); }
+/* ---------- Recorded runs on planned days ---------- */
+
+const PLANS_KEY = "run-trends-plans-v1";
+function planRun(activity) {
+  return { id: String(activity.id), date: localDateValue(parseActivityDate(activity)), miles: miles(activity.distance) };
+}
+// Demo runs are not the runner's own and never touch a saved plan.
+function plansWithMatches(plans) {
+  if (!state.dataSource || state.dataSource === "demo") return plans;
+  return TrainingCore.autoMatchRuns(plans, state.rawActivities.map(normalizeActivity).filter(isRun).filter((run) => Number.isFinite(parseActivityDate(run).valueOf())).map(planRun));
+}
+// Runs on every render, so a run is matched as soon as it is loaded.
+function matchRecordedRuns() {
+  const plans = plansWithMatches(acceptedPlans);
+  if (plans === acceptedPlans) return;
+  acceptedPlans = plans;
+  storePlansHere();
+  if (accountSync.enabled) saveMatchesToAccount();
+}
+function storePlansHere() {
+  try { localStorage.setItem(PLANS_KEY, JSON.stringify(acceptedPlans)); } catch { /* The in-memory copy still applies. */ }
+}
+// Nobody asked for this save, so it must not undo a change made on another
+// device: a tab left open can hold an old plan. The account's current plan is
+// read first and the runs are matched on that.
+async function saveMatchesToAccount() {
+  // An edit made here is about to be saved; the matches go with it.
+  if (accountSync.timers.has(PLANS_KEY)) { queueAccountSave(PLANS_KEY, acceptedPlans); return; }
+  const before = JSON.stringify(acceptedPlans);
+  try {
+    const response = await fetch("/api/state");
+    if (!response.ok) return;
+    const remote = (await response.json()).state?.[PLANS_KEY]?.value;
+    // The runner changed the plan or signed out meanwhile; that save stands.
+    if (!accountSync.enabled || JSON.stringify(acceptedPlans) !== before) return;
+    if (remote && validPlans(remote)) {
+      acceptedPlans = plansWithMatches(remote);
+      storePlansHere();
+      if (JSON.stringify(acceptedPlans) !== before) render();
+      if (acceptedPlans === remote) return;
+    }
+    await saveToAccount(PLANS_KEY, acceptedPlans);
+  } catch { /* Matched again from the account's plan on the next visit. */ }
+}
 function displayDistance(value, digits = 1) { return `${(value * (preferences.units === "metric" ? 1.609344 : 1)).toFixed(digits)} ${preferences.units === "metric" ? "km" : "mi"}`; }
 function setView(view, focus = false) {
   activeView = ["overview", "fitness", "runs", "planning"].includes(view) ? view : "overview";
@@ -375,6 +419,7 @@ function editWeek(change) {
   // one day from plans saved before the board) are kept, never dropped.
   const sessions = change(structuredClone(filled.concat(current.filter((session) => !filled.includes(session)))));
   acceptedPlans[key] = { savedAt: acceptedPlans[key]?.savedAt || new Date().toISOString(), editedAt: new Date().toISOString(), sessions };
+  acceptedPlans = plansWithMatches(acceptedPlans);
   const saved = savePlans();
   if (!saved) setStatus("Updated in this tab. Browser storage failed; back up the plan before closing.", true);
   renderAcceptedPlan();
@@ -384,6 +429,12 @@ function replaceSession(date, update) {
   return editWeek((sessions) => sessions.map((session) => (session.date === date ? update(session, sessions) : session)));
 }
 
+// What the plan asked for, when a matched run came out different.
+function plannedDistance(session) {
+  if (session.kind !== "run" || session.plannedMiles === undefined) return "";
+  const planned = displayDistance(TrainingCore.plannedMiles(session));
+  return planned === displayDistance(session.miles) ? "" : planned;
+}
 function renderAcceptedPlan() {
   const plan = acceptedPlans[planKey()];
   const sessions = weekSessions();
@@ -409,10 +460,11 @@ function renderAcceptedPlan() {
     const run = session.kind === "run";
     const status = PLAN_STATUS_LABELS[session.status] || "Planned";
     const distance = run ? displayDistance(session.miles) : "Rest";
+    const planned = plannedDistance(session);
     const workoutText = TrainingCore.workoutSummary(session.workout);
-    const label = `${dayLabel(date, { weekday: "long", month: "short", day: "numeric" })}: ${session.title}, ${distance}${workoutText ? `, ${workoutText}` : ""}${run ? `, ${status.toLowerCase()}` : ""}${session.notes ? ", has notes" : ""}. Edit`;
+    const label = `${dayLabel(date, { weekday: "long", month: "short", day: "numeric" })}: ${session.title}, ${distance}${planned ? ` run, ${planned} planned` : ""}${workoutText ? `, ${workoutText}` : ""}${run ? `, ${status.toLowerCase()}` : ""}${session.notes ? ", has notes" : ""}. Edit`;
     return `<li class="plan-day type-${type} status-${escapeHtml(session.status)}${date === today ? " is-today" : ""}" data-date="${date}" data-kind="${run ? "run" : "rest"}" draggable="true">
-      <button type="button" class="plan-day-open" data-action="edit-day" aria-label="${escapeHtml(label)}"><span class="plan-day-name">${escapeHtml(dayLabel(date, { weekday: "short" }))}</span><time datetime="${date}">${escapeHtml(dayLabel(date, { month: "short", day: "numeric" }))}</time><strong>${escapeHtml(session.title)}</strong><span class="plan-day-distance">${escapeHtml(distance)}</span><small${session.workout ? ' class="plan-day-workout"' : ""}>${escapeHtml(TrainingCore.workoutSummary(session.workout) || session.detail || "")}</small>${session.notes ? '<span class="plan-day-notes">Has notes</span>' : ""}</button>
+      <button type="button" class="plan-day-open" data-action="edit-day" aria-label="${escapeHtml(label)}"><span class="plan-day-name">${escapeHtml(dayLabel(date, { weekday: "short" }))}</span><time datetime="${date}">${escapeHtml(dayLabel(date, { month: "short", day: "numeric" }))}</time><strong>${escapeHtml(session.title)}</strong><span class="plan-day-distance">${escapeHtml(distance)}${planned ? `<span class="plan-day-planned">of ${escapeHtml(planned)}</span>` : ""}</span><small${session.workout ? ' class="plan-day-workout"' : ""}>${escapeHtml(TrainingCore.workoutSummary(session.workout) || session.detail || "")}</small>${session.notes ? '<span class="plan-day-notes">Has notes</span>' : ""}</button>
       ${run ? `<button type="button" class="plan-day-done" data-action="toggle-done" aria-pressed="${session.status === "completed"}" aria-label="${escapeHtml(`${session.title} on ${dayLabel(date, { weekday: "long" })} done`)}">${session.status === "completed" ? "✓ Done" : session.status === "skipped" ? "Skipped" : "Mark done"}</button>` : ""}
     </li>`;
   }).join("")}</ol>`;
@@ -447,7 +499,7 @@ function renderDayEditor(date, focus) {
   const moves = weekDates().filter((other) => other !== date).map((other) => `<option value="${other}">${escapeHtml(dayLabel(other))} · swap with ${escapeHtml(sessionOn(sessions, other).title)}</option>`).join("");
   document.querySelector("#dayEditorBody").innerHTML = `
     <fieldset class="day-editor-types"><legend>Session</legend>${types}</fieldset>
-    ${run ? `<div class="day-editor-distance"><label for="dayMiles">Distance (${unit})</label><div class="stepper"><button type="button" data-step="-0.5" aria-label="0.5 ${unit} less">−</button><input id="dayMiles" type="number" inputmode="decimal" min="0" max="160" step="0.1" value="${shown}"><button type="button" data-step="0.5" aria-label="0.5 ${unit} more">+</button></div></div>
+    ${run ? `<div class="day-editor-distance"><label for="dayMiles">Distance (${unit})</label><div class="stepper"><button type="button" data-step="-0.5" aria-label="0.5 ${unit} less">−</button><input id="dayMiles" type="number" inputmode="decimal" min="0" max="160" step="0.1" value="${shown}"><button type="button" data-step="0.5" aria-label="0.5 ${unit} more">+</button></div>${session.plannedMiles === undefined ? "" : `<p class="day-editor-planned">From your recorded run. The plan said ${escapeHtml(displayDistance(TrainingCore.plannedMiles(session)))}.</p>`}</div>
     <fieldset class="day-editor-status"><legend>Status</legend>${statuses}</fieldset>
     <label class="day-editor-match">Recorded run<select id="dayMatch"><option value="">${nearby.length ? "Match a run (optional)" : "No runs recorded near this day"}</option>${nearby.map((activity) => `<option value="${escapeHtml(String(activity.id))}"${String(activity.id) === session.matchedId ? " selected" : ""}>${escapeHtml(`${dayLabel(localDateValue(parseActivityDate(activity)))} · ${activity.name || "Run"} · ${displayDistance(miles(activity.distance))}`)}</option>`).join("")}</select></label>` : ""}
     ${run ? workoutEditorMarkup(session) : ""}
@@ -560,9 +612,9 @@ function setupWeekBoard() {
   dialog.addEventListener("change", (event) => {
     const target = event.target;
     if (target.name === "dayType") { saved(replaceSession(dayEditorDate, (session, sessions) => TrainingCore.retypeSession(session, target.value, sessions, { race: raceList().find((race) => race.date === dayEditorDate) }))); renderDayEditor(dayEditorDate, `input[name=dayType][value="${target.value}"]`); }
-    else if (target.name === "dayStatus") { saved(replaceSession(dayEditorDate, (session) => ({ ...session, status: target.value, matchedId: target.value === "completed" ? session.matchedId : "" }))); renderDayEditor(dayEditorDate, `input[name=dayStatus][value="${target.value}"]`); }
+    else if (target.name === "dayStatus") { saved(replaceSession(dayEditorDate, (session) => TrainingCore.setSessionStatus(session, target.value))); renderDayEditor(dayEditorDate, `input[name=dayStatus][value="${target.value}"]`); }
     else if (target.id === "dayMiles") { saved(replaceSession(dayEditorDate, (session) => TrainingCore.setSessionMiles(session, Number(target.value) / (preferences.units === "metric" ? 1.609344 : 1)))); }
-    else if (target.id === "dayMatch") { saved(replaceSession(dayEditorDate, (session) => ({ ...session, matchedId: target.value, status: target.value ? "completed" : session.status }))); renderDayEditor(dayEditorDate, "#dayMatch"); }
+    else if (target.id === "dayMatch") { const run = state.rawActivities.find((activity) => String(activity.id) === target.value); saved(replaceSession(dayEditorDate, (session) => (run ? TrainingCore.matchRun(session, planRun(run)) : TrainingCore.rejectMatch(session)))); renderDayEditor(dayEditorDate, "#dayMatch"); }
     else if (target.id === "dayNotes") { saved(replaceSession(dayEditorDate, (session) => { const next = { ...session }; const notes = target.value.trim().slice(0, NOTES_MAX); if (notes) next.notes = notes; else delete next.notes; return next; })); }
     else if (target.closest(".workout-builder")) {
       const read = readWorkoutBuilder(target.closest(".workout-builder"));
@@ -620,7 +672,7 @@ function setupWeekBoard() {
     const action = event.target.closest("[data-action]")?.dataset.action;
     if (action === "edit-day") openDayEditor(day.dataset.date);
     if (action === "toggle-done") {
-      replaceSession(day.dataset.date, (session) => ({ ...session, status: session.status === "completed" ? "planned" : "completed" }));
+      replaceSession(day.dataset.date, (session) => TrainingCore.setSessionStatus(session, session.status === "completed" ? "planned" : "completed"));
       els.recommendedCalendar.querySelector(`[data-date="${day.dataset.date}"] .plan-day-done`)?.focus();
     }
   });
@@ -898,7 +950,7 @@ function initializeExperience() {
   new MutationObserver(() => { if (unitQueued) return; unitQueued = true; queueMicrotask(() => { unitQueued = false; applyDisplayUnits(); applyDisplayUnits(els.workoutModalContent); }); }).observe(document.body, { childList: true, characterData: true, subtree: true });
 }
 function validPlans(plans) {
-  return plans && typeof plans === "object" && !Array.isArray(plans) && Object.entries(plans).every(([key, plan]) => /^\d{4}-\d{2}-\d{2}$/.test(key) && typeof plan?.savedAt === "string" && Number.isFinite(Date.parse(plan.savedAt)) && Array.isArray(plan.sessions) && plan.sessions.length <= 21 && plan.sessions.every((session) => session && typeof session.title === "string" && session.title.length <= 100 && /^\d{4}-\d{2}-\d{2}$/.test(session.date) && Number.isFinite(Date.parse(session.date)) && ["run", "rest"].includes(session.kind) && Number.isFinite(session.miles) && session.miles >= 0 && session.miles <= 500 && ["planned", "completed", "skipped"].includes(session.status) && (session.type === undefined || Object.hasOwn(TrainingCore.SESSION_TYPES, session.type)) && (session.workout === undefined || session.workout === null || (typeof session.workout === "object" && !Array.isArray(session.workout))) && (session.notes === undefined || (typeof session.notes === "string" && session.notes.length <= NOTES_MAX))));
+  return plans && typeof plans === "object" && !Array.isArray(plans) && Object.entries(plans).every(([key, plan]) => /^\d{4}-\d{2}-\d{2}$/.test(key) && typeof plan?.savedAt === "string" && Number.isFinite(Date.parse(plan.savedAt)) && Array.isArray(plan.sessions) && plan.sessions.length <= 21 && plan.sessions.every((session) => session && typeof session.title === "string" && session.title.length <= 100 && /^\d{4}-\d{2}-\d{2}$/.test(session.date) && Number.isFinite(Date.parse(session.date)) && ["run", "rest"].includes(session.kind) && Number.isFinite(session.miles) && session.miles >= 0 && session.miles <= 500 && (session.plannedMiles === undefined || (Number.isFinite(session.plannedMiles) && session.plannedMiles >= 0 && session.plannedMiles <= 500)) && ["planned", "completed", "skipped"].includes(session.status) && (session.type === undefined || Object.hasOwn(TrainingCore.SESSION_TYPES, session.type)) && (session.workout === undefined || session.workout === null || (typeof session.workout === "object" && !Array.isArray(session.workout))) && (session.notes === undefined || (typeof session.notes === "string" && session.notes.length <= NOTES_MAX))));
 }
 
 /* ---------- Installed app ---------- */

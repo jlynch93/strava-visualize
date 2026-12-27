@@ -443,7 +443,9 @@ body.is-loading .onboarding { display: none; }
 .plan-day strong { margin-top: 8px; color: var(--board-ink); font-size: .88rem; line-height: 1.25; overflow-wrap: anywhere; }
 .plan-day-distance { font-size: 1.05rem; font-weight: 750; font-variant-numeric: tabular-nums; }
 /* "Rest / mobility" already says it; the card's label still reads the full day aloud. */
+.plan-day-planned { display: block; font-size: .72rem; font-weight: 650; }
 .plan-day.type-rest .plan-day-distance { display: none; }
+.day-editor-planned { margin: 6px 0 0; font-size: .85rem; }
 .plan-day small { margin-top: 4px; overflow-wrap: anywhere; }
 .plan-day.is-today .plan-day-name::after { content: " · today"; color: oklch(81% .015 198); text-transform: none; letter-spacing: 0; font-weight: 600; }
 .plan-day.status-completed { background: oklch(23% .05 188); }

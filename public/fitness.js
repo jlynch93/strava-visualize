@@ -670,7 +670,7 @@ function renderThisWeek(model) {
   const fourWeekStart = new Date(start); fourWeekStart.setDate(fourWeekStart.getDate() - 28);
   const recent = list.filter((run) => { const date = parseActivityDate(run); return date >= fourWeekStart && date < start; });
   const average = recent.reduce((sum, run) => sum + miles(run.distance), 0) / 4;
-  const target = planned.length ? planned.reduce((sum, session) => sum + (Number(session.miles) || 0), 0) : average;
+  const target = planned.length ? planned.reduce((sum, session) => sum + TrainingCore.plannedMiles(session), 0) : average;
   const targetRuns = planned.length || Math.round(recent.length / 4);
   const progress = target ? Math.min(1, doneMiles / target) : 0;
   const end = days[6];
@@ -689,7 +689,7 @@ function renderThisWeek(model) {
       const future = key > today;
       // The unit is its own span so narrow day cells can drop it (the summary line names it).
       const runText = runs.map((run) => { const [value, unit] = displayDistance(miles(run.distance), 1).split(" "); return `${runTypeChip(run)}<strong>${value}<span class="unit"> ${unit}</span></strong>`; }).join("");
-      const planText = session ? (session.kind === "run" ? `<small>${escapeHtml(session.title)}${session.miles ? ` · ${displayDistance(session.miles, 1)}` : ""}</small>` : "<small>Rest</small>") : "";
+      const planText = session ? (session.kind === "run" ? `<small>${escapeHtml(session.title)}${TrainingCore.plannedMiles(session) ? ` · ${displayDistance(TrainingCore.plannedMiles(session), 1)}` : ""}</small>` : "<small>Rest</small>") : "";
       const state = runs.length ? "done" : future ? (session?.kind === "run" ? "planned" : "upcoming") : session?.kind === "run" ? "missed" : "rest";
       const label = { done: "", planned: "", upcoming: "", missed: "<small>Not run</small>", rest: "<small>Rest</small>" }[state];
       return `<li class="week-day day-${state}${key === today ? " is-today" : ""}"><span class="week-day-name">${day.toLocaleDateString(undefined, { weekday: "short" })}${key === today ? " · today" : ""}</span>${runText}${!runs.length ? planText || label : planText}</li>`;

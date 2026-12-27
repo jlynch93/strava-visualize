@@ -75,8 +75,9 @@
     const next = { ...session, type, title: spec.title, detail: spec.detail, kind: spec.kind };
     const racing = type === "race" ? raceMiles(options.race) : null;
     // A rest day has no workout; its notes stay.
-    if (spec.kind === "rest") { Object.assign(next, { miles: 0, status: "planned", matchedId: "" }); delete next.workout; }
-    else if (racing !== null) next.miles = racing;
+    if (spec.kind === "rest") { Object.assign(next, { miles: 0, status: "planned", matchedId: "" }); delete next.workout; delete next.plannedMiles; delete next.autoMatch; }
+    // A matched day shows what was run, so the race changes what was planned.
+    else if (racing !== null) next[session.plannedMiles === undefined ? "miles" : "plannedMiles"] = racing;
     else if (session.kind !== "run" || !(session.miles > 0)) next.miles = typicalRunMiles(sessions, session);
     return next;
   }
@@ -87,11 +88,74 @@
     if (fromDate === toDate) return sessions.map((session) => ({ ...session }));
     return sessions.map((session) => {
       if (session.date !== fromDate && session.date !== toDate) return { ...session };
-      const moved = { ...session, date: session.date === fromDate ? toDate : fromDate };
+      const moved = { ...unmatchRun(session), date: session.date === fromDate ? toDate : fromDate };
       if (moved.status === "completed") moved.status = "planned";
-      moved.matchedId = "";
       return moved;
     }).sort((a, b) => a.date.localeCompare(b.date));
+  }
+  /* ---------- Recorded runs on planned days ---------- */
+
+  // A matched day is done and takes the distance that was run. plannedMiles
+  // keeps the plan's own distance, for comparison and for undoing the match.
+  function plannedMiles(session) {
+    return Number(session.plannedMiles === undefined ? session.miles : session.plannedMiles) || 0;
+  }
+  function matchRun(session, run) {
+    const next = { ...session, matchedId: String(run.id), status: "completed", plannedMiles: plannedMiles(session) };
+    if (run.miles > 0) next.miles = Number(run.miles.toFixed(2));
+    delete next.autoMatch;
+    return next;
+  }
+  function unmatchRun(session) {
+    const next = { ...session, miles: plannedMiles(session), matchedId: "" };
+    delete next.plannedMiles;
+    delete next.autoMatch;
+    return next;
+  }
+  // autoMatch: false marks a match the runner took away, so it does not come
+  // straight back. Marking the day done again clears it.
+  function rejectMatch(session) {
+    return session.matchedId ? { ...unmatchRun(session), autoMatch: false } : { ...session };
+  }
+  function setSessionStatus(session, status) {
+    const next = status === "completed" ? { ...session } : rejectMatch(session);
+    if (status === "completed") delete next.autoMatch;
+    return { ...next, status };
+  }
+  // Matches each planned run with a run recorded on the same day: the one
+  // closest to the planned distance when there are several. Skipped days, rest
+  // days and matches the runner removed stay as they are. Days matched before
+  // distances were adjusted get theirs now. runs: [{ id, date, miles }].
+  // Returns the same plans object when there is nothing to change.
+  function autoMatchRuns(plans, runs) {
+    const byId = new Map(runs.map((run) => [String(run.id), run]));
+    const byDate = new Map();
+    for (const run of byId.values()) byDate.set(run.date, [...(byDate.get(run.date) || []), run]);
+    const used = new Set(Object.values(plans).flatMap((plan) => plan.sessions.map((session) => session.matchedId)).filter(Boolean));
+    let changed = 0;
+    const next = {};
+    for (const [week, plan] of Object.entries(plans)) {
+      const before = changed;
+      const sessions = plan.sessions.map((session) => {
+        if (session.kind !== "run" || session.status === "skipped") return session;
+        if (session.matchedId) {
+          const run = byId.get(session.matchedId);
+          if (!run || session.status !== "completed" || session.plannedMiles !== undefined) return session;
+          changed += 1;
+          return matchRun(session, run);
+        }
+        if (session.autoMatch === false) return session;
+        const target = plannedMiles(session);
+        const [run] = (byDate.get(session.date) || []).filter((item) => !used.has(String(item.id)))
+          .sort((a, b) => (target ? Math.abs(a.miles - target) - Math.abs(b.miles - target) : b.miles - a.miles));
+        if (!run) return session;
+        used.add(String(run.id));
+        changed += 1;
+        return matchRun(session, run);
+      });
+      next[week] = changed === before ? plan : { ...plan, sessions };
+    }
+    return changed ? next : plans;
   }
   function setSessionMiles(session, miles) {
     if (session.kind !== "run") return { ...session };
@@ -259,7 +323,7 @@
     return Array.isArray(range) ? range.map((value) => Math.round(value * 1609.344)) : null;
   }
 
-  const api = { dayKey, weekStart, rampRate, freshCheckin, mergeActivities, SESSION_TYPES, raceMiles, sessionType, retypeSession, moveSession, setSessionMiles, weekTotals, WORKOUT_INTENSITIES, WORKOUT_UNITS, RECOVERY_MODES, WORKOUT_TEMPLATES, sanitizeWorkout, parseWorkout, workoutSummary, workoutMiles, workoutTargetPace };
+  const api = { dayKey, weekStart, rampRate, freshCheckin, mergeActivities, SESSION_TYPES, raceMiles, sessionType, retypeSession, moveSession, plannedMiles, matchRun, rejectMatch, setSessionStatus, autoMatchRuns, setSessionMiles, weekTotals, WORKOUT_INTENSITIES, WORKOUT_UNITS, RECOVERY_MODES, WORKOUT_TEMPLATES, sanitizeWorkout, parseWorkout, workoutSummary, workoutMiles, workoutTargetPace };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.TrainingCore = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
