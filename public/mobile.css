@@ -169,7 +169,9 @@
   /* Decorative arrows: the empty alt text keeps the accessible name "Previous week". */
   #previousPlanWeek::before { content: "‹"; content: "‹" / ""; }
   #nextPlanWeek::before { content: "›"; content: "›" / ""; }
-  #planActions > button:not(#previousPlanWeek):not(#nextPlanWeek) { grid-column: 1 / -1; min-height: 44px; }
+  /* The plan-PDF import control is a label, not a button; span it like the others. */
+  #planActions > button:not(#previousPlanWeek):not(#nextPlanWeek),
+  #planActions > .file-button { grid-column: 1 / -1; min-height: 44px; }
   #planActions > #acceptPlanButton:not([hidden]) + #replacePlanButton[hidden] + #copyPlanButton,
   #planActions > #copyPlanButton { grid-column: auto / span 3; }
   .plan-draft { padding: 16px 14px; }
