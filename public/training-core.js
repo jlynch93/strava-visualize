@@ -75,10 +75,16 @@
     const next = { ...session, type, title: spec.title, detail: spec.detail, kind: spec.kind };
     const racing = type === "race" ? raceMiles(options.race) : null;
     // A rest day has no workout; its notes stay.
-    if (spec.kind === "rest") { Object.assign(next, { miles: 0, status: "planned", matchedId: "" }); delete next.workout; delete next.plannedMiles; delete next.autoMatch; }
+    // Turning a matched day into rest also takes its run away for good.
+    if (spec.kind === "rest") {
+      Object.assign(next, { miles: 0, status: "planned", matchedId: "" });
+      delete next.workout; delete next.plannedMiles; delete next.wasRest;
+      if (session.matchedId) next.autoMatch = false;
+    }
     // A matched day shows what was run, so the race changes what was planned.
     else if (racing !== null) next[session.plannedMiles === undefined ? "miles" : "plannedMiles"] = racing;
     else if (session.kind !== "run" || !(session.miles > 0)) next.miles = typicalRunMiles(sessions, session);
+    if (session.kind === "rest" && spec.kind === "run") delete next.autoMatch;
     return next;
   }
   // Moving a day onto another swaps the two, so a week always has one session
@@ -106,8 +112,18 @@
     delete next.autoMatch;
     return next;
   }
+  // A run on a rest day joins the plan as an extra, easy run. wasRest keeps the
+  // rest day's own text, so removing the run gives the rest day back.
+  function addRestDayRun(session, run) {
+    return matchRun({ ...session, kind: "run", type: "easy", title: "Unplanned run", detail: "Recorded on a rest day", miles: 0, wasRest: { title: session.title, detail: session.detail || "" } }, run);
+  }
   function unmatchRun(session) {
     const next = { ...session, miles: plannedMiles(session), matchedId: "" };
+    if (session.wasRest) {
+      Object.assign(next, session.wasRest, { kind: "rest", type: "rest", miles: 0, status: "planned" });
+      delete next.workout;
+      delete next.wasRest;
+    }
     delete next.plannedMiles;
     delete next.autoMatch;
     return next;
@@ -120,12 +136,13 @@
   function setSessionStatus(session, status) {
     const next = status === "completed" ? { ...session } : rejectMatch(session);
     if (status === "completed") delete next.autoMatch;
-    return { ...next, status };
+    return next.kind === "rest" ? next : { ...next, status };
   }
   // Matches each planned run with a run recorded on the same day: the one
-  // closest to the planned distance when there are several. Skipped days, rest
-  // days and matches the runner removed stay as they are. Days matched before
-  // distances were adjusted get theirs now. runs: [{ id, date, miles }].
+  // closest to the planned distance when there are several. A run on a rest day
+  // is added to it (the longest when there are several). Skipped days and
+  // matches the runner removed stay as they are. Days matched before distances
+  // were adjusted get theirs now. runs: [{ id, date, miles }].
   // Returns the same plans object when there is nothing to change.
   function autoMatchRuns(plans, runs) {
     const byId = new Map(runs.map((run) => [String(run.id), run]));
@@ -154,6 +171,25 @@
         return matchRun(session, run);
       });
       next[week] = changed === before ? plan : { ...plan, sessions };
+    }
+    // Rest days come second, so a planned day always has first pick of a run.
+    // A day of a saved week with no session at all shows as rest and counts too.
+    const running = new Set(Object.values(next).flatMap((plan) => plan.sessions.filter((session) => session.kind === "run").map((session) => session.date)));
+    for (const [week, plan] of Object.entries(next)) {
+      for (let day = 0; day < 7; day += 1) {
+        const date = new Date(Date.parse(`${week}T00:00:00Z`) + day * 86400000).toISOString().slice(0, 10);
+        if (running.has(date)) continue;
+        const index = next[week].sessions.findIndex((session) => session.date === date);
+        const rest = index < 0 ? { date, ...retypeSession({ kind: "rest", miles: 0 }, "rest") } : next[week].sessions[index];
+        if (rest.autoMatch === false) continue;
+        const [run] = (byDate.get(date) || []).filter((item) => item.miles > 0 && !used.has(String(item.id))).sort((a, b) => b.miles - a.miles);
+        if (!run) continue;
+        used.add(String(run.id));
+        changed += 1;
+        const added = addRestDayRun(rest, run);
+        const sessions = next[week].sessions;
+        next[week] = { ...plan, sessions: index < 0 ? [...sessions, added].sort((a, b) => a.date.localeCompare(b.date)) : sessions.map((session, at) => (at === index ? added : session)) };
+      }
     }
     return changed ? next : plans;
   }
@@ -323,7 +359,7 @@
     return Array.isArray(range) ? range.map((value) => Math.round(value * 1609.344)) : null;
   }
 
-  const api = { dayKey, weekStart, rampRate, freshCheckin, mergeActivities, SESSION_TYPES, raceMiles, sessionType, retypeSession, moveSession, plannedMiles, matchRun, rejectMatch, setSessionStatus, autoMatchRuns, setSessionMiles, weekTotals, WORKOUT_INTENSITIES, WORKOUT_UNITS, RECOVERY_MODES, WORKOUT_TEMPLATES, sanitizeWorkout, parseWorkout, workoutSummary, workoutMiles, workoutTargetPace };
+  const api = { dayKey, weekStart, rampRate, freshCheckin, mergeActivities, SESSION_TYPES, raceMiles, sessionType, retypeSession, moveSession, plannedMiles, matchRun, unmatchRun, rejectMatch, setSessionStatus, autoMatchRuns, setSessionMiles, weekTotals, WORKOUT_INTENSITIES, WORKOUT_UNITS, RECOVERY_MODES, WORKOUT_TEMPLATES, sanitizeWorkout, parseWorkout, workoutSummary, workoutMiles, workoutTargetPace };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.TrainingCore = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

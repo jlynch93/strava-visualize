@@ -431,7 +431,7 @@ function replaceSession(date, update) {
 
 // What the plan asked for, when a matched run came out different.
 function plannedDistance(session) {
-  if (session.kind !== "run" || session.plannedMiles === undefined) return "";
+  if (session.kind !== "run" || session.plannedMiles === undefined || session.wasRest) return "";
   const planned = displayDistance(TrainingCore.plannedMiles(session));
   return planned === displayDistance(session.miles) ? "" : planned;
 }
@@ -492,14 +492,15 @@ function renderDayEditor(date, focus) {
   const unit = metric ? "km" : "mi";
   const shown = (Number(session.miles) * (metric ? 1.609344 : 1)).toFixed(1);
   document.querySelector("#dayEditorTitle").textContent = dayLabel(date, { weekday: "long", month: "long", day: "numeric" });
-  const used = new Set(sessions.filter((other) => other.date !== date).map((other) => other.matchedId).filter(Boolean));
+  // A run added to a rest day can still be the planned run of a day nearby.
+  const used = new Set(sessions.filter((other) => other.date !== date && !other.wasRest).map((other) => other.matchedId).filter(Boolean));
   const nearby = state.rawActivities.filter(isRun).filter((activity) => !used.has(String(activity.id)) && Math.abs(parseActivityDate(activity) - new Date(`${date}T12:00:00`)) < 1.5 * 86400000);
   const types = Object.entries(TrainingCore.SESSION_TYPES).map(([value, spec]) => `<label class="type-chip-option type-${value}"><input type="radio" name="dayType" value="${value}"${value === type ? " checked" : ""}><span>${spec.label}</span></label>`).join("");
   const statuses = Object.entries(PLAN_STATUS_LABELS).map(([value, label]) => `<label><input type="radio" name="dayStatus" value="${value}"${value === session.status ? " checked" : ""}><span>${label}</span></label>`).join("");
   const moves = weekDates().filter((other) => other !== date).map((other) => `<option value="${other}">${escapeHtml(dayLabel(other))} · swap with ${escapeHtml(sessionOn(sessions, other).title)}</option>`).join("");
   document.querySelector("#dayEditorBody").innerHTML = `
     <fieldset class="day-editor-types"><legend>Session</legend>${types}</fieldset>
-    ${run ? `<div class="day-editor-distance"><label for="dayMiles">Distance (${unit})</label><div class="stepper"><button type="button" data-step="-0.5" aria-label="0.5 ${unit} less">−</button><input id="dayMiles" type="number" inputmode="decimal" min="0" max="160" step="0.1" value="${shown}"><button type="button" data-step="0.5" aria-label="0.5 ${unit} more">+</button></div>${session.plannedMiles === undefined ? "" : `<p class="day-editor-planned">From your recorded run. The plan said ${escapeHtml(displayDistance(TrainingCore.plannedMiles(session)))}.</p>`}</div>
+    ${run ? `<div class="day-editor-distance"><label for="dayMiles">Distance (${unit})</label><div class="stepper"><button type="button" data-step="-0.5" aria-label="0.5 ${unit} less">−</button><input id="dayMiles" type="number" inputmode="decimal" min="0" max="160" step="0.1" value="${shown}"><button type="button" data-step="0.5" aria-label="0.5 ${unit} more">+</button></div>${session.plannedMiles === undefined ? "" : `<p class="day-editor-planned">From your recorded run. The plan said ${session.wasRest ? "rest" : escapeHtml(displayDistance(TrainingCore.plannedMiles(session)))}.</p>`}</div>
     <fieldset class="day-editor-status"><legend>Status</legend>${statuses}</fieldset>
     <label class="day-editor-match">Recorded run<select id="dayMatch"><option value="">${nearby.length ? "Match a run (optional)" : "No runs recorded near this day"}</option>${nearby.map((activity) => `<option value="${escapeHtml(String(activity.id))}"${String(activity.id) === session.matchedId ? " selected" : ""}>${escapeHtml(`${dayLabel(localDateValue(parseActivityDate(activity)))} · ${activity.name || "Run"} · ${displayDistance(miles(activity.distance))}`)}</option>`).join("")}</select></label>` : ""}
     ${run ? workoutEditorMarkup(session) : ""}
@@ -614,7 +615,10 @@ function setupWeekBoard() {
     if (target.name === "dayType") { saved(replaceSession(dayEditorDate, (session, sessions) => TrainingCore.retypeSession(session, target.value, sessions, { race: raceList().find((race) => race.date === dayEditorDate) }))); renderDayEditor(dayEditorDate, `input[name=dayType][value="${target.value}"]`); }
     else if (target.name === "dayStatus") { saved(replaceSession(dayEditorDate, (session) => TrainingCore.setSessionStatus(session, target.value))); renderDayEditor(dayEditorDate, `input[name=dayStatus][value="${target.value}"]`); }
     else if (target.id === "dayMiles") { saved(replaceSession(dayEditorDate, (session) => TrainingCore.setSessionMiles(session, Number(target.value) / (preferences.units === "metric" ? 1.609344 : 1)))); }
-    else if (target.id === "dayMatch") { const run = state.rawActivities.find((activity) => String(activity.id) === target.value); saved(replaceSession(dayEditorDate, (session) => (run ? TrainingCore.matchRun(session, planRun(run)) : TrainingCore.rejectMatch(session)))); renderDayEditor(dayEditorDate, "#dayMatch"); }
+    else if (target.id === "dayMatch") { const run = state.rawActivities.find((activity) => String(activity.id) === target.value); saved(editWeek((sessions) => sessions.map((session) => {
+      if (session.date === dayEditorDate) return run ? TrainingCore.matchRun(session, planRun(run)) : TrainingCore.rejectMatch(session);
+      return run && session.wasRest && session.matchedId === target.value ? TrainingCore.unmatchRun(session) : session;
+    }))); renderDayEditor(dayEditorDate, "#dayMatch"); }
     else if (target.id === "dayNotes") { saved(replaceSession(dayEditorDate, (session) => { const next = { ...session }; const notes = target.value.trim().slice(0, NOTES_MAX); if (notes) next.notes = notes; else delete next.notes; return next; })); }
     else if (target.closest(".workout-builder")) {
       const read = readWorkoutBuilder(target.closest(".workout-builder"));
@@ -950,7 +954,7 @@ function initializeExperience() {
   new MutationObserver(() => { if (unitQueued) return; unitQueued = true; queueMicrotask(() => { unitQueued = false; applyDisplayUnits(); applyDisplayUnits(els.workoutModalContent); }); }).observe(document.body, { childList: true, characterData: true, subtree: true });
 }
 function validPlans(plans) {
-  return plans && typeof plans === "object" && !Array.isArray(plans) && Object.entries(plans).every(([key, plan]) => /^\d{4}-\d{2}-\d{2}$/.test(key) && typeof plan?.savedAt === "string" && Number.isFinite(Date.parse(plan.savedAt)) && Array.isArray(plan.sessions) && plan.sessions.length <= 21 && plan.sessions.every((session) => session && typeof session.title === "string" && session.title.length <= 100 && /^\d{4}-\d{2}-\d{2}$/.test(session.date) && Number.isFinite(Date.parse(session.date)) && ["run", "rest"].includes(session.kind) && Number.isFinite(session.miles) && session.miles >= 0 && session.miles <= 500 && (session.plannedMiles === undefined || (Number.isFinite(session.plannedMiles) && session.plannedMiles >= 0 && session.plannedMiles <= 500)) && ["planned", "completed", "skipped"].includes(session.status) && (session.type === undefined || Object.hasOwn(TrainingCore.SESSION_TYPES, session.type)) && (session.workout === undefined || session.workout === null || (typeof session.workout === "object" && !Array.isArray(session.workout))) && (session.notes === undefined || (typeof session.notes === "string" && session.notes.length <= NOTES_MAX))));
+  return plans && typeof plans === "object" && !Array.isArray(plans) && Object.entries(plans).every(([key, plan]) => /^\d{4}-\d{2}-\d{2}$/.test(key) && typeof plan?.savedAt === "string" && Number.isFinite(Date.parse(plan.savedAt)) && Array.isArray(plan.sessions) && plan.sessions.length <= 21 && plan.sessions.every((session) => session && typeof session.title === "string" && session.title.length <= 100 && /^\d{4}-\d{2}-\d{2}$/.test(session.date) && Number.isFinite(Date.parse(session.date)) && ["run", "rest"].includes(session.kind) && Number.isFinite(session.miles) && session.miles >= 0 && session.miles <= 500 && (session.plannedMiles === undefined || (Number.isFinite(session.plannedMiles) && session.plannedMiles >= 0 && session.plannedMiles <= 500)) && (session.wasRest === undefined || (typeof session.wasRest?.title === "string" && session.wasRest.title.length <= 100 && typeof session.wasRest.detail === "string")) && ["planned", "completed", "skipped"].includes(session.status) && (session.type === undefined || Object.hasOwn(TrainingCore.SESSION_TYPES, session.type)) && (session.workout === undefined || session.workout === null || (typeof session.workout === "object" && !Array.isArray(session.workout))) && (session.notes === undefined || (typeof session.notes === "string" && session.notes.length <= NOTES_MAX))));
 }
 
 /* ---------- Installed app ---------- */

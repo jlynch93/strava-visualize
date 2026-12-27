@@ -307,8 +307,9 @@ board itself, and on a computer you can drag one day onto another to swap them.
 A run recorded on a planned day is matched to it by itself as soon as the run is
 loaded: the day is marked done and takes the distance you ran, with the planned
 distance next to it. With several runs on one day, the one closest to the planned
-distance is used. Rest and skipped days are left alone, only saved weeks are
-matched, and a match you remove does not come back. The **This week** card keeps
+distance is used. A run on a rest day is added to the plan as an unplanned run;
+removing it gives the rest day back. Skipped days are left alone, only saved weeks
+are matched, and a match you remove does not come back. The **This week** card keeps
 measuring against the planned distances.
 Changes save as you make them: the first edit turns the suggested draft into your
 plan for that week (**Keep this plan** saves it unchanged), and later goal changes
@@ -316,7 +317,7 @@ do not rewrite it. **Reset to suggestion** returns the week to the current draft
 after confirmation. A day turned from rest into a run starts at the week's
 typical run distance; a run turned into rest drops its distance, status and
 match; a moved day loses a completed status and match, since those belong to the
-date it was run. Rest days never complete automatically. Returning to Plan opens
+date it was run. Returning to Plan opens
 the current week's plan when one exists, previous/next week controls reopen saved
 plans, and Copy copies the week shown.
 

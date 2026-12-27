@@ -666,7 +666,7 @@ function renderThisWeek(model) {
   });
   const doneMiles = [...byDay.values()].flat().reduce((sum, run) => sum + miles(run.distance), 0);
   const doneRuns = [...byDay.values()].flat().length;
-  const planned = plan?.sessions?.filter((session) => session.kind === "run") || [];
+  const planned = plan?.sessions?.filter((session) => session.kind === "run" && !session.wasRest) || [];
   const fourWeekStart = new Date(start); fourWeekStart.setDate(fourWeekStart.getDate() - 28);
   const recent = list.filter((run) => { const date = parseActivityDate(run); return date >= fourWeekStart && date < start; });
   const average = recent.reduce((sum, run) => sum + miles(run.distance), 0) / 4;

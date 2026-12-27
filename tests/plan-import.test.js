@@ -293,3 +293,14 @@ test("page text keeps each day's wrapped lines together", () => {
   assert.equal(pageText({ items: [item("WED 24", 90, false), item(" ", 90, false), item("9 mi", 90), item("4 × 800m in", 80), item("3:08–3:12, 2:30 jog", 70), item("", 70), item("THU 25 7 mi", 90), item("Easy effort", 80)] }),
     "WED 24 9 mi\n4 × 800m in\n3:08–3:12, 2:30 jog\nTHU 25 7 mi\nEasy effort");
 });
+
+test("an unplanned run on a rest day does not block the session an import has for it", () => {
+  const ran = { date: "2026-12-28", kind: "run", type: "easy", title: "Unplanned run", detail: "", miles: 4, plannedMiles: 0, status: "completed", matchedId: "9", wasRest: { title: "Rest", detail: "" } };
+  const existing = { "2026-12-28": { savedAt: "2026-12-01T00:00:00.000Z", sessions: [ran] } };
+  const run = normalizePlanSessions({ sessions: [{ date: "2026-12-28", miles: 7, type: "easy" }] });
+  assert.deepEqual(mergeImportedPlans(existing, run).conflicts.map((conflict) => conflict.reason), ["differs"]);
+  assert.equal(mergeImportedPlans(existing, run, { replacePlanned: true }).plans["2026-12-28"].sessions[0].miles, 7);
+  const rest = normalizePlanSessions({ sessions: [{ date: "2026-12-28", miles: 0, type: "rest" }] });
+  const kept = mergeImportedPlans(existing, rest, { replacePlanned: true });
+  assert.deepEqual([kept.conflicts, kept.plans["2026-12-28"].sessions[0].title], [[], "Unplanned run"]);
+});

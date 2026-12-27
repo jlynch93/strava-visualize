@@ -402,7 +402,10 @@
       const imported = { ...rest, status: "planned", matchedId: "" };
       const index = merged[key] ? merged[key].sessions.findIndex((other) => other.date === session.date) : -1;
       const current = index >= 0 ? merged[key].sessions[index] : null;
-      if (current && isKept(current)) { conflicts.push({ date: session.date, reason: "kept", existing: current }); continue; }
+      // A run recorded on a rest day is still a rest day in the plan: it stays
+      // when the import says rest, and may give way to a session the import has.
+      if (current?.wasRest && imported.kind === "rest") continue;
+      if (current && !current.wasRest && isKept(current)) { conflicts.push({ date: session.date, reason: "kept", existing: current }); continue; }
       if (current && sameSession(current, imported)) continue;
       if (current) {
         conflicts.push({ date: session.date, reason: "differs", existing: current, imported });

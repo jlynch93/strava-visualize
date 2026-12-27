@@ -48,7 +48,8 @@ const dayCard = (page, title) => page.locator(".plan-day").filter({ has: page.ge
 const editor = (page) => page.locator("#dayEditor");
 
 test("the suggested week is edited in place, and the first edit saves it", async ({ page }) => {
-  await page.goto("/"); await importHistory(page); await view(page, "Plan");
+  // Only older runs: one recorded on the edited day would complete it.
+  await page.goto("/"); await importHistory(page, history().slice(8)); await view(page, "Plan");
   await page.locator("#setupPlanButton").click(); await expect(page.locator("#goalMiles")).toBeFocused();
   await page.locator("#previousPlanWeek").click();
   await expect(page.locator(".plan-day")).toHaveCount(7);
@@ -72,7 +73,7 @@ test("the suggested week is edited in place, and the first edit saves it", async
   await expect(page.locator("#planWeekLabel")).toContainText("Your plan");
   await expect(page.locator("#acceptPlanButton")).toBeHidden();
   // After a reload the plan opens on the week that has a saved plan.
-  await page.reload(); await importHistory(page); await view(page, "Plan");
+  await page.reload(); await importHistory(page, history().slice(8)); await view(page, "Plan");
   await expect(page.locator(`.plan-day[data-date="${date}"] strong`)).toHaveText("Easy run");
 });
 test("import preview supports cancel, deduplicated merge, and explicit replacement", async ({ page }) => {
@@ -234,7 +235,8 @@ test("a plan saved before the board keeps a second session on one day through ed
     if (!localStorage.getItem("run-trends-plans-v1")) localStorage.setItem("run-trends-plans-v1", JSON.stringify({ [day(0)]: { savedAt: new Date().toISOString(), sessions } }));
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (value) => { window.copiedPlan = value; } } });
   });
-  await page.goto("/"); await importHistory(page); await view(page, "Plan");
+  // Only older runs, so none of them lands on this week.
+  await page.goto("/"); await importHistory(page, history().slice(8)); await view(page, "Plan");
   await expect(page.locator(".plan-day")).toHaveCount(7);
   await expect(page.locator("#planWeekTotals")).toContainText("also saved, not on the board");
   await page.locator(".plan-day").first().locator(".plan-day-open").click();
@@ -249,7 +251,7 @@ test("a plan saved before the board keeps a second session on one day through ed
   expect(await page.evaluate(() => window.copiedPlan)).toContain("Easy run");
   expect(await page.evaluate(() => window.copiedPlan)).toContain("Conversational effort");
   // Reloading keeps every session (the saved plan still validates).
-  await page.reload(); await importHistory(page); await view(page, "Plan");
+  await page.reload(); await importHistory(page, history().slice(8)); await view(page, "Plan");
   expect(await page.evaluate(() => acceptedPlans[planKey()]?.sessions.length)).toBe(9);
 });
 
@@ -297,7 +299,7 @@ test("a recorded run completes its planned day by itself, with the distance that
   const { today, week, plans } = weekWithRunToday();
   await page.addInitScript((value) => { if (!localStorage.getItem("run-trends-plans-v1")) localStorage.setItem("run-trends-plans-v1", JSON.stringify(value)); }, plans);
   await page.goto("/");
-  const saved = () => page.evaluate((key) => JSON.parse(localStorage.getItem("run-trends-plans-v1"))[key].sessions.find((session) => session.kind === "run"), week);
+  const saved = () => page.evaluate((key) => JSON.parse(localStorage.getItem("run-trends-plans-v1"))[key].sessions.find((session) => session.matchedId === "100" || !session.wasRest), week);
   // Demo runs never count as the runner's own.
   await page.getByRole("button", { name: "Preview demo data", exact: true }).click();
   await expect(page.locator("#activityCount")).toContainText(/runs in range/);
@@ -323,6 +325,36 @@ test("a recorded run completes its planned day by itself, with the distance that
   const audit = await new AxeBuilder({ page }).include("#dayEditor").analyze();
   expect(audit.violations).toEqual([]);
 });
+test("a run on a rest day joins the plan and can be given to the day it was planned for", async ({ page }) => {
+  const { today, week, plans } = weekWithRunToday({ kind: "rest", type: "rest", title: "Rest", miles: 0 });
+  // The planned run sits on the day before or after, whichever is in this week.
+  const other = new Date(`${today}T12:00:00`); other.setDate(other.getDate() + (today === week ? 1 : -1));
+  const near = `${other.getFullYear()}-${String(other.getMonth() + 1).padStart(2, "0")}-${String(other.getDate()).padStart(2, "0")}`;
+  plans[week].sessions.push({ date: near, type: "quality", title: "Threshold", detail: "", kind: "run", miles: 7, status: "planned", matchedId: "" });
+  await page.addInitScript((value) => { if (!localStorage.getItem("run-trends-plans-v1")) localStorage.setItem("run-trends-plans-v1", JSON.stringify(value)); }, plans);
+  await page.goto("/"); await importHistory(page, history().slice(0, 1));
+  // An extra run counts as run, not as planned.
+  await expect(page.locator("#thisWeek .week-head p")).toContainText("3.1 mi of 7 mi planned · 1 of 1 run");
+  await view(page, "Plan");
+  const card = page.locator(`.plan-day[data-date="${today}"]`);
+  await expect(card.locator("strong")).toHaveText("Unplanned run");
+  await expect(card.locator(".plan-day-distance")).toHaveText("3.1 mi");
+  await card.locator(".plan-day-open").click();
+  await expect(editor(page).locator(".day-editor-planned")).toHaveText("From your recorded run. The plan said rest.");
+  await page.keyboard.press("Escape");
+  await page.locator(`.plan-day[data-date="${near}"] .plan-day-open`).click();
+  await editor(page).locator("#dayMatch").selectOption("100");
+  await page.keyboard.press("Escape");
+  await expect(card.locator("strong")).toHaveText("Rest");
+  await expect(page.locator(`.plan-day[data-date="${near}"] .plan-day-distance`)).toHaveText("3.1 miof 7.0 mi");
+  // Without that match the run returns to its own day, and undoing it there leaves rest.
+  await page.locator(`.plan-day[data-date="${near}"] .plan-day-done`).click();
+  await expect(card.locator("strong")).toHaveText("Unplanned run");
+  await card.locator(".plan-day-done").click();
+  await expect(card.locator("strong")).toHaveText("Rest");
+  await page.reload(); await importHistory(page, history().slice(0, 1)); await view(page, "Plan");
+  await expect(card.locator("strong")).toHaveText("Rest");
+});
 test("matching a run saves onto the account's newest plan, not an old copy", async ({ page }) => {
   await mockStravaAccount(page);
   const { week, plans } = weekWithRunToday();
@@ -334,7 +366,7 @@ test("matching a run saves onto the account's newest plan, not an old copy", asy
   await expect.poll(() => page.evaluate(() => accountSync.enabled && Object.keys(acceptedPlans).length)).toBe(1);
   // Meanwhile another device added a note.
   remote = weekWithRunToday({ notes: "From my phone" }).plans;
-  await importHistory(page);
+  await importHistory(page, history().slice(0, 1));
   await expect.poll(() => saves.length).toBe(1);
   expect(saves[0][week].sessions[0]).toMatchObject({ notes: "From my phone", matchedId: "100", plannedMiles: 7, status: "completed" });
   expect(await page.evaluate((key) => acceptedPlans[key].sessions[0].notes, week)).toBe("From my phone");
