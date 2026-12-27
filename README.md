@@ -51,9 +51,9 @@ Requires Node 22 or newer. Run the Chromium workflows with `npm run test:e2e`
 also runs Firefox; install it with `npx playwright install firefox`. CI installs
 both browsers and runs the full suite. On Windows, Firefox also needs a working
 Microsoft Visual C++ runtime; a side-by-side startup error is an environment
-failure. Tests cover import decisions, calculations, saved plans, sync/reconnect,
-units, keyboard use, mobile layout, and axe accessibility. Strava, weather, and
-coach services are mocked in browser tests.
+failure. Tests cover import decisions, plan imports, calculations, saved plans,
+sync/reconnect, units, keyboard use, mobile layout, and axe accessibility.
+Strava, weather, and coach services are mocked in browser tests.
 
 ## Reviewing a training block
 
@@ -304,15 +304,52 @@ its session (rest, easy, steady, quality, long or race), adjust the distance wit
 the −/+ buttons, set it planned, done or skipped, match a recorded run, or move it
 to another day, which swaps the two. Run days have a **Mark done** button on the
 board itself, and on a computer you can drag one day onto another to swap them.
+A run recorded on a planned day is matched to it by itself as soon as the run is
+loaded: the day is marked done and takes the distance you ran, with the planned
+distance next to it. With several runs on one day, the one closest to the planned
+distance is used. A run on a rest day is added to the plan as an unplanned run;
+removing it gives the rest day back. Skipped days are left alone, only saved weeks
+are matched, and a match you remove does not come back. The **This week** card keeps
+measuring against the planned distances.
 Changes save as you make them: the first edit turns the suggested draft into your
 plan for that week (**Keep this plan** saves it unchanged), and later goal changes
 do not rewrite it. **Reset to suggestion** returns the week to the current draft
 after confirmation. A day turned from rest into a run starts at the week's
 typical run distance; a run turned into rest drops its distance, status and
 match; a moved day loses a completed status and match, since those belong to the
-date it was run. Rest days never complete automatically. Returning to Plan opens
+date it was run. Returning to Plan opens
 the current week's plan when one exists, previous/next week controls reopen saved
 plans, and Copy copies the week shown.
+
+**Import a printed plan.** Plan → **Import a plan PDF** reads a plan you were
+given as a PDF — a coach's handout, a magazine table, or a calendar document —
+and turns it into editable weeks. PDF.js (`pdfjs-dist`, vendored under
+`public/vendor/`) extracts each page's text in the browser; a page with almost
+no text is a scan, so it is rendered at about 2000 px wide and sent as an image
+instead. Pages go to `POST /api/plan-import` (`src/plan-import.js`), which
+requires a signed-in runner, bounds the upload at 14 pages and 12 MB, and calls
+the same analysis service as coach analysis through `requestPlanPage`
+(`shared/services.cjs`) — one page per call, with thinking off and a 6000-token
+budget, because 84 days needs about 3,200 output tokens. `OLLAMA_API_KEY` stays
+in the Worker. The prompt asks for `{"sessions":[…]}` and treats the page text
+as data, never as instructions. A page without training days, such as an overview
+or a pace guide, is skipped; the import fails only when no page has any.
+
+The answer is then checked in code (`public/plan-checks.js`, the same module the
+Worker, the browser and the tests use): valid dates, no duplicates or gaps, a
+printed weekday that matches its date, and daily miles that add up to the weekly
+totals the plan prints, in the year the printed date range gives — which is what a
+plan crossing New Year needs. Totals are compared only when a page prints one for
+each of its weeks, and the review screen says when there was nothing to compare.
+The printed heading decides the session type, so tempo, threshold and intervals
+are always quality. A distance that cannot be read stays unreadable rather than
+becoming zero, and days without a readable date are reported, not dropped quietly.
+
+The review screen lists every week with its days editable and highlights a week
+whose total does not match. Only an invalid date or a duplicate blocks the save; a
+gap is a warning. Nothing is written until you confirm. A day that is done, skipped
+or matched to a run always stays as it is, and for other days you had already
+planned differently you choose between your version and the imported one.
 
 **Workouts and notes.** A run day can hold a structured workout. Type it the
 way you'd say it, such as `2 mi warm-up, 4 x 1 mile threshold with 75 sec jog

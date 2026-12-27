@@ -10,6 +10,10 @@ for (const entry of fs.readdirSync(output, { withFileTypes: true })) {
 fs.cpSync(source, output, { recursive: true });
 let html = fs.readFileSync(path.join(source, "index.html"), "utf8");
 const manifest = {};
+// Only the app's own scripts and styles are fingerprinted and referenced from
+// the HTML. PDF.js is loaded on demand by the plan importer, so it ships as a
+// plain immutable asset instead: a 1.7 MB library must not be fetched, hashed
+// and cached on every page load.
 html = html.replace(/((?:src|href)=")\/([^"?]+\.(?:js|css))(?:\?[^" ]*)?"/g, (_, prefix, filename) => {
   const data = fs.readFileSync(path.join(source, filename));
   const hash = createHash("sha256").update(data).digest("hex").slice(0, 12);
@@ -32,5 +36,5 @@ const SECURITY_HEADERS = [
   "  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()",
   "  Strict-Transport-Security: max-age=31536000; includeSubDomains"
 ];
-fs.writeFileSync(path.join(output, "_headers"), [...SECURITY_HEADERS, "/", "  Cache-Control: no-store", "/index.html", "  Cache-Control: no-store", "/sw.js", "  Cache-Control: no-cache", ...Object.values(manifest).flatMap((file) => [`/${file}`, "  Cache-Control: public, max-age=31536000, immutable"])].join("\n") + "\n");
+fs.writeFileSync(path.join(output, "_headers"), [...SECURITY_HEADERS, "/", "  Cache-Control: no-store", "/index.html", "  Cache-Control: no-store", "/sw.js", "  Cache-Control: no-cache", ...Object.values(manifest).flatMap((file) => [`/${file}`, "  Cache-Control: public, max-age=31536000, immutable"]), ...fs.existsSync(path.join(output, "vendor")) ? fs.readdirSync(path.join(output, "vendor")).filter((file) => file.endsWith(".mjs")).flatMap((file) => [`/vendor/${file}`, "  Cache-Control: public, max-age=31536000, immutable"]) : []].join("\n") + "\n");
 console.log(`Built ${Object.keys(manifest).length} fingerprinted assets in .build/public.`);

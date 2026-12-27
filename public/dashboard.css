@@ -37,6 +37,39 @@ dialog button { margin: 12px 8px 0 0; }
 body:not(.has-history) .exploration { display: none; }
 .metric-help { cursor: help; }
 .plan-controls .context-save { margin: 0; }
+/* The imported-plan review screen: a per-week list of editable days. */
+.plan-import-dialog { max-width: min(880px, calc(100vw - 24px)); width: 100%; }
+.plan-import-dialog header { display: flex; align-items: center; gap: 12px; }
+.plan-import-dialog header h2 { margin: 0; flex: 1; font-size: 1.1rem; }
+.plan-import-close { margin: 0; width: 34px; padding: 0; font-size: 1.2rem; line-height: 1; }
+.plan-import-dialog #planImportSummary { margin: 10px 0 4px; font-size: .88rem; color: var(--ink-soft); }
+.plan-import-issues { margin: 8px 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.plan-import-issue { padding: 8px 10px; border-left: 3px solid var(--rule-strong); background: var(--surface-muted); font-size: .85rem; line-height: 1.45; }
+.plan-import-invalid-date, .plan-import-duplicate, .plan-import-gap { border-left-color: var(--red, #b3261e); }
+.plan-import-clean { margin: 8px 0; font-size: .85rem; color: var(--ink-soft); }
+.plan-import-note { margin: 10px 0; font-size: .85rem; color: var(--ink-soft); }
+.plan-import-status { min-height: 1.2em; font-size: .85rem; color: var(--ink-soft); }
+.plan-import-weeks { display: grid; gap: 8px; }
+.plan-import-week { border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); }
+.plan-import-week > summary { padding: 10px 12px; font-size: .88rem; }
+.plan-import-week.is-mismatched { border-color: var(--red, #b3261e); }
+.plan-import-week.is-mismatched > summary { background: color-mix(in oklab, var(--red, #b3261e) 8%, var(--surface)); }
+.plan-import-days { margin: 0; padding: 0 12px 10px 30px; display: grid; gap: 8px; }
+.plan-import-day { display: grid; grid-template-columns: 150px 140px 92px 1fr auto; gap: 8px; align-items: center; }
+.plan-import-day input, .plan-import-day select { width: 100%; min-height: 38px; font-size: .85rem; }
+.plan-import-remove { min-height: 38px; font-size: .8rem; }
+.plan-import-week-issues { padding: 0 12px 10px; }
+.plan-import-existing { margin: 10px 0; padding: 8px 12px 10px; border: 1px solid var(--rule); border-radius: 8px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .88rem; }
+.plan-import-existing[hidden] { display: none; }
+.plan-import-existing label { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.plan-import-existing-note { grid-column: 1 / -1; margin: 0; font-size: .8rem; color: var(--ink-soft); }
+.plan-import-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.plan-import-actions button { margin: 4px 0 0; }
+@media (max-width: 700px) {
+  .plan-import-day { grid-template-columns: 1fr 1fr; }
+  .plan-import-day .plan-import-detail { grid-column: 1 / -1; }
+  .plan-import-remove { grid-column: 1 / -1; }
+}
 @media (max-width: 700px) {
   .app-nav { width: 100%; justify-content: space-between; }
   .app-nav a { flex: 1; text-align: center; min-height: 44px; }
@@ -410,7 +443,9 @@ body.is-loading .onboarding { display: none; }
 .plan-day strong { margin-top: 8px; color: var(--board-ink); font-size: .88rem; line-height: 1.25; overflow-wrap: anywhere; }
 .plan-day-distance { font-size: 1.05rem; font-weight: 750; font-variant-numeric: tabular-nums; }
 /* "Rest / mobility" already says it; the card's label still reads the full day aloud. */
+.plan-day-planned { display: block; font-size: .72rem; font-weight: 650; }
 .plan-day.type-rest .plan-day-distance { display: none; }
+.day-editor-planned { margin: 6px 0 0; font-size: .85rem; }
 .plan-day small { margin-top: 4px; overflow-wrap: anywhere; }
 .plan-day.is-today .plan-day-name::after { content: " · today"; color: oklch(81% .015 198); text-transform: none; letter-spacing: 0; font-weight: 600; }
 .plan-day.status-completed { background: oklch(23% .05 188); }

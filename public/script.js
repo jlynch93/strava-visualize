@@ -638,6 +638,7 @@ function getRunStreaks(runs) {
 }
 
 function render() {
+  matchRecordedRuns();
   renderModeSwitch();
   applyRangeInputs();
   const normalized = state.rawActivities.map(normalizeActivity);

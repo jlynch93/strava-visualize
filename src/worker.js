@@ -13,6 +13,7 @@ import { handleRaceField, handleRaceSearch } from "./races.js";
 import { handleCalendarFeed, handleCalendarLink } from "./calendar.js";
 import { handleWeather } from "./weather.js";
 import { handleInsights } from "./insights.js";
+import { handlePlanImport } from "./plan-import.js";
 import { handleGarminWebhook } from "./webhooks.js";
 import { handleGetState, handlePutState } from "./state.js";
 import { withSecurityHeaders } from "./security.js";
@@ -38,6 +39,7 @@ async function handleRequest(request, env, ctx) {
   if (pathname === "/api/races/search" && method === "GET") return handleRaceSearch(request, ctx, env);
   if (pathname === "/api/races/field" && method === "GET") return handleRaceField(request, ctx, env);
   if (pathname === "/api/insights" && method === "POST") return handleInsights(env, request);
+  if (pathname === "/api/plan-import" && method === "POST") return handlePlanImport(env, request);
   if (pathname === "/api/calendar" && ["GET", "POST", "DELETE"].includes(method)) return handleCalendarLink(env, request);
   const calendarFeed = pathname.match(/^\/api\/calendar\/feed\/([^/]+)\.ics$/);
   if (calendarFeed && ["GET", "HEAD"].includes(method)) return handleCalendarFeed(env, request, calendarFeed[1]);

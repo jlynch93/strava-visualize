@@ -53,6 +53,9 @@ async function guardedAnalysis(request, env, work) {
     if (refererOrigin !== appBase) throw fail("Analysis requests must come from this app.", 403);
   }
   const key = request.headers.get("cf-connecting-ip") || request.headers.get("x-analysis-client") || "local";
+  // One analysis request covers a whole import, so its per-page model calls
+  // share the slot this one already holds.
+  const perPage = env.ANALYSIS_PER_REQUEST_CALLS > 0 ? env.ANALYSIS_PER_REQUEST_CALLS : 5;
   if (env.ANALYSIS_RATE_LIMITER) {
     const result = await env.ANALYSIS_RATE_LIMITER.limit({ key });
     if (!result.success) throw fail("Analysis limit reached. Wait a minute and try again.", 429);
@@ -60,7 +63,7 @@ async function guardedAnalysis(request, env, work) {
   const now = Date.now();
   for (const [client, entry] of clients) if (now - entry.start >= 60_000) clients.delete(client);
   const entry = clients.get(key) || { start: now, count: 0 };
-  if (entry.count >= 5 || clients.size >= 2000 || active >= 2) throw fail("Analysis is busy. Wait a minute and try again.", 429);
+  if (entry.count >= perPage || clients.size >= 2000 || active >= 2) throw fail("Analysis is busy. Wait a minute and try again.", 429);
   entry.count += 1; clients.set(key, entry); active += 1;
   try { return await work(); } finally { active -= 1; }
 }

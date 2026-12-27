@@ -19,8 +19,8 @@ test("the app shell opens offline, and account requests never go through the cac
   // A second visit is served through the worker, which saves the shell.
   await page.reload();
   await expect(page.locator(".app-nav")).toBeAttached();
-  await page.waitForFunction(async () => (await (await caches.open("runlore-shell-v1")).keys()).some((request) => new URL(request.url).pathname === "/"));
-  const cachedPaths = await page.evaluate(async () => (await (await caches.open("runlore-shell-v1")).keys()).map((request) => new URL(request.url).pathname));
+  await page.waitForFunction(async () => (await (await caches.open("runlore-shell-v2")).keys()).some((request) => new URL(request.url).pathname === "/"));
+  const cachedPaths = await page.evaluate(async () => (await (await caches.open("runlore-shell-v2")).keys()).map((request) => new URL(request.url).pathname));
   expect(cachedPaths).toContain("/script.js");
   expect(cachedPaths.filter((path) => /^\/(api|auth)\//.test(path))).toEqual([]);
 
