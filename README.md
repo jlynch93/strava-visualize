@@ -325,17 +325,24 @@ the same analysis service as coach analysis through `requestPlanPage`
 (`shared/services.cjs`) — one page per call, with thinking off and a 6000-token
 budget, because 84 days needs about 3,200 output tokens. `OLLAMA_API_KEY` stays
 in the Worker. The prompt asks for `{"sessions":[…]}` and treats the page text
-as data, never as instructions.
+as data, never as instructions. A page without training days, such as an overview
+or a pace guide, is skipped; the import fails only when no page has any.
 
-The answer is then checked in code (`shared/plan-import.cjs`, the same module the
-browser and the tests use): valid dates, no duplicates or gaps, a printed weekday
-that matches its date, and daily miles that add up to the weekly total the plan
-prints, in the year the printed date range gives — which is what a plan crossing
-New Year needs. A distance that cannot be read stays unreadable rather than
-becoming zero. The review screen lists every week with its days editable,
-highlights a week whose total does not match, and blocks the save only on an
-invalid date, a duplicate or a gap. Nothing is written until you confirm, and an
-existing week keeps any day that is done, skipped or matched to a run.
+The answer is then checked in code (`public/plan-checks.js`, the same module the
+Worker, the browser and the tests use): valid dates, no duplicates or gaps, a
+printed weekday that matches its date, and daily miles that add up to the weekly
+totals the plan prints, in the year the printed date range gives — which is what a
+plan crossing New Year needs. Totals are compared only when a page prints one for
+each of its weeks, and the review screen says when there was nothing to compare.
+The printed heading decides the session type, so tempo, threshold and intervals
+are always quality. A distance that cannot be read stays unreadable rather than
+becoming zero, and days without a readable date are reported, not dropped quietly.
+
+The review screen lists every week with its days editable and highlights a week
+whose total does not match. Only an invalid date or a duplicate blocks the save; a
+gap is a warning. Nothing is written until you confirm. A day that is done, skipped
+or matched to a run always stays as it is, and for other days you had already
+planned differently you choose between your version and the imported one.
 
 **Workouts and notes.** A run day can hold a structured workout. Type it the
 way you'd say it, such as `2 mi warm-up, 4 x 1 mile threshold with 75 sec jog

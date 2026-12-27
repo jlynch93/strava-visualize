@@ -1,6 +1,6 @@
 /* Reading a printed training plan out of a PDF. The plan importer loads PDF.js
    on demand, so the 1.7 MB library never costs a page load. Text extraction
-   only; the review screen and the model call live in experience.js. */
+   only; the review screen and the model call live in plan-import-ui.js. */
 (function (root) {
   const WORKER_URL = "/vendor/pdf.worker.min.mjs";
   let library = null;
@@ -22,24 +22,18 @@
     return String(text || "").replace(/\s+/g, "").length < MIN_PAGE_CHARACTERS;
   }
 
-  // Groups a page's text items into lines by their vertical position and reads
-  // each line left to right. PDF.js hands back items in no reliable order, and
-  // a plan is a table: without this the model gets its cells shuffled.
+  // The page's text in the PDF's own order, one line per printed line. A plan
+  // is a grid of day cells and the file stores each cell whole; sorting the text
+  // into rows across the page would mix the wrapped lines of neighbouring days,
+  // and a workout would lose its pace.
   function pageText(content) {
-    const items = (content?.items || []).filter((item) => typeof item.str === "string" && item.str.trim());
-    const lines = new Map();
-    for (const item of items) {
-      const transform = Array.isArray(item.transform) ? item.transform : [0, 0, 0, 0, 0, 0];
-      // Round to 3px so a row's cells group together without merging rows.
-      const key = Math.round(transform[5] / 3);
-      if (!lines.has(key)) lines.set(key, []);
-      lines.get(key).push({ x: transform[4], str: item.str });
-    }
-    return [...lines.entries()]
-      .sort(([first], [second]) => second - first)
-      .map(([, cells]) => cells.sort((left, right) => left.x - right.x).map((cell) => cell.str).join("  "))
-      .join("\n")
-      .replace(/[ \t]{3,}/g, "  ")
+    return (content?.items || [])
+      .filter((item) => typeof item.str === "string")
+      .map((item) => `${item.str}${item.hasEOL ? "\n" : ""}`)
+      .join("")
+      .replace(/[ \t]+/g, " ")
+      .replace(/ ?\n ?/g, "\n")
+      .replace(/\n{2,}/g, "\n")
       .trim();
   }
 

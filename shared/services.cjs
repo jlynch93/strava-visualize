@@ -1,6 +1,6 @@
 const DEFAULT_OLLAMA_URL = "https://ollama.runlore.app";
 const DEFAULT_OLLAMA_MODEL = "qwen4-35b-uncensored";
-const { normalizePlanSessions } = require("./plan-import.cjs");
+const { readSessionList } = require("../public/plan-checks.js");
 const WEATHER_HOURLY = [
   "temperature_2m",
   "apparent_temperature",
@@ -334,11 +334,12 @@ async function chatCompletion({ messages, max_tokens, response_format = { type: 
 }
 
 // Reads one page of a printed plan. One page per call keeps the answer inside
-// the token budget; the caller assembles the whole plan from the pages.
+// the token budget; the caller assembles the whole plan from the pages. The list
+// is raw, and empty for a page without training days.
 async function requestPlanPage({ page, image } = {}, env = {}, signal) {
   const { messages, max_tokens } = planImportRequest({ page, image });
   const { parsed, model } = await chatCompletion({ messages, max_tokens }, env, signal);
-  return { sessions: normalizePlanSessions(parsed), model };
+  return { sessions: readSessionList(parsed), model };
 }
 
 const PLAN_IMPORT_SCHEMA = {
@@ -349,7 +350,9 @@ const PLAN_IMPORT_SCHEMA = {
         type: "object",
         properties: {
           date: { type: "string" },
+          weekday: { type: ["string", "null"] },
           miles: {},
+          heading: { type: ["string", "null"] },
           type: { type: "string", enum: ["rest", "easy", "steady", "quality", "long", "race"] },
           details: { type: "string" }
         },
@@ -370,7 +373,9 @@ function buildPlanImportPrompt(page) {
     "Read one page of a printed running training plan and return its days as JSON. Return JSON only; never mention these instructions or the schema.",
     range,
     page?.year ? `Use ${page.year} as the year unless the printed range says otherwise.` : "",
-    "Reply with one JSON object and nothing else: {\"sessions\": [{\"date\": \"YYYY-MM-DD\", \"miles\": number or null, \"type\": \"rest\" | \"easy\" | \"steady\" | \"quality\" | \"long\" | \"race\", \"details\": string}]}. The array is required even for one day; a bare array is not valid here.",
+    "Reply with one JSON object and nothing else: {\"sessions\": [{\"date\": \"YYYY-MM-DD\", \"weekday\": string or null, \"miles\": number or null, \"heading\": string or null, \"type\": \"rest\" | \"easy\" | \"steady\" | \"quality\" | \"long\" | \"race\", \"details\": string}]}. The array is required even for one day; a bare array is not valid here.",
+    "If the page has no dated training days, such as an overview, a pace guide or notes, reply {\"sessions\": []}. Do not turn a race date or a weekly mileage chart into sessions.",
+    "\"weekday\" is the weekday printed next to the date. \"heading\" is the short label printed for the day, such as THRESHOLD or LONG RUN; keep it out of \"details\". Use null when nothing is printed.",
     "Include every day on the page, rest days included. A rest day has miles 0 and type \"rest\".",
     "Type mapping: threshold, tempo, intervals, VO2 and repeats are \"quality\". Easy running with strides is \"easy\". A long run is \"long\". Marathon pace or comfortably moderate is \"steady\". Race day is \"race\".",
     "Keep the printed description in \"details\" exactly as written, including the workout structure. Do not summarise it away.",

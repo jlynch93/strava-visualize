@@ -1,9 +1,5 @@
 /* Pure calculations shared by the dashboard and regression tests. Internal units are miles/seconds. */
 (function (root) {
-  // The plan-import checks live in shared/ so the Worker runs the same rules.
-  // They are folded into this bundle here, because this file is the one the
-  // page already loads and the one the tests already require.
-  const shared = typeof require === "function" && require("../shared/plan-import.cjs");
   const dayKey = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
   function weekStart(value) {
     const date = new Date(value);
@@ -263,9 +259,7 @@
     return Array.isArray(range) ? range.map((value) => Math.round(value * 1609.344)) : null;
   }
 
-const PlanChecks = typeof require === "function" ? require("../shared/plan-import.cjs") : null;
-
-const api = { dayKey, weekStart, rampRate, freshCheckin, mergeActivities, SESSION_TYPES, raceMiles, sessionType, retypeSession, moveSession, setSessionMiles, weekTotals, WORKOUT_INTENSITIES, WORKOUT_UNITS, RECOVERY_MODES, WORKOUT_TEMPLATES, sanitizeWorkout, parseWorkout, workoutSummary, workoutMiles, workoutTargetPace, PlanChecks: shared };
+  const api = { dayKey, weekStart, rampRate, freshCheckin, mergeActivities, SESSION_TYPES, raceMiles, sessionType, retypeSession, moveSession, setSessionMiles, weekTotals, WORKOUT_INTENSITIES, WORKOUT_UNITS, RECOVERY_MODES, WORKOUT_TEMPLATES, sanitizeWorkout, parseWorkout, workoutSummary, workoutMiles, workoutTargetPace };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.TrainingCore = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

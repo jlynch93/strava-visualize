@@ -201,6 +201,71 @@ test("a wrong weekly total is reported against the week it belongs to", async (t
   assert.equal(matchedResult.issues.filter((issue) => issue.kind === "weekly-total").length, 0);
 });
 
+// Twelve weeks from Monday 14 December 2026, two to a page, after a page with
+// no days on it: the shape of a real printed plan.
+function longPlan() {
+  const pages = [{ text: "SUB-20 5K\nDecember 14, 2026 - March 7, 2027\nPEAK WEEK 60 mi\nPACE GUIDE easy 8:40-9:20 /mi", image: null }];
+  const answers = [{ sessions: [] }];
+  for (let page = 0; page < 6; page++) {
+    pages.push({ text: `WEEK ${page * 2 + 1} FOUNDATION 30 MI / WEEK\n...\nWEEK ${page * 2 + 2} FOUNDATION 30 MI / WEEK\n...`, image: null });
+    answers.push({ sessions: Array.from({ length: 14 }, (_, day) => {
+      const date = new Date(Date.UTC(2026, 11, 14 + page * 14 + day));
+      const rest = day % 7 === 5;
+      return { date: `${date.getUTCMonth() + 1}/${date.getUTCDate()}`, weekday: date.toUTCString().slice(0, 3), miles: rest ? 0 : 5, heading: rest ? "REST" : "TEMPO", type: rest ? "rest" : "steady", details: rest ? "Full day off" : "5 miles" };
+    }) });
+  }
+  return { pages, answers };
+}
+
+test("an overview page is skipped and all 84 days of a long plan arrive", async (t) => {
+  const worker = await workerPromise;
+  const env = configuredEnv();
+  const cookie = await signIn(worker, env);
+  const { pages, answers } = longPlan();
+  const analysis = mockAnalysis(answers);
+  analysis.install(t);
+  const request = postRequest(pages, { cookie });
+  request.headers.set("x-analysis-client", "long-plan");
+  const response = await worker.fetch(request, env);
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(analysis.calls.length, 7);
+  assert.equal(result.sessions.length, 84);
+  assert.equal(result.sessions[0].date, "2026-12-14");
+  assert.equal(result.sessions.at(-1).date, "2027-03-07");
+  assert.equal(result.weeks.length, 12);
+  // Both totals on each page reach the browser and are compared.
+  assert.equal(Object.keys(result.printedTotals).length, 12);
+  assert.deepEqual(result.issues, []);
+  assert.ok(result.sessions.every((session) => session.type === (session.miles ? "quality" : "rest")));
+
+  // The second total on a page is checked too.
+  pages[1].text = pages[1].text.replace(/30 MI(?=[^]*$)(?![^]*30 MI)/, "31 MI");
+  const again = postRequest(pages, { cookie });
+  again.headers.set("x-analysis-client", "long-plan-wrong");
+  analysis.calls.length = 0;
+  const wrong = await (await worker.fetch(again, env)).json();
+  assert.deepEqual(wrong.issues.map((issue) => [issue.kind, issue.weekKey, issue.printed]), [["weekly-total", "2026-12-21", 31]]);
+});
+
+test("days without a usable date are reported and an oversized image is refused", async (t) => {
+  const worker = await workerPromise;
+  const env = configuredEnv();
+  const cookie = await signIn(worker, env);
+  const analysis = mockAnalysis([{ sessions: [...MODEL_PLAN.sessions, { date: "??", miles: 5, type: "easy", details: "" }] }]);
+  analysis.install(t);
+  const partial = postRequest([PLAN_PAGE], { cookie });
+  partial.headers.set("x-analysis-client", "partial");
+  const result = await (await worker.fetch(partial, env)).json();
+  assert.equal(result.sessions.length, 7);
+  assert.match(result.issues.find((issue) => issue.kind === "unusable-date").message, /Page 1: 1 day has no date/);
+
+  const large = postRequest([{ text: "", image: `data:image/jpeg;base64,${"A".repeat(3_000_001)}` }], { cookie });
+  large.headers.set("x-analysis-client", "large");
+  assert.equal((await worker.fetch(large, env)).status, 413);
+  assert.equal(analysis.calls.length, 1);
+});
+
 test("an unreadable answer fails with a message the runner can act on", async (t) => {
   const worker = await workerPromise;
   const env = configuredEnv();
@@ -208,6 +273,7 @@ test("an unreadable answer fails with a message the runner can act on", async (t
   for (const [answer, message] of [
     [() => Response.json({ choices: [{ message: { content: "not json at all" } }] }), /unreadable analysis/],
     [() => Response.json({ choices: [{ message: { content: JSON.stringify({ sessions: [] }) } }] }), /did not find any sessions/],
+    [() => Response.json({ choices: [{ message: { content: JSON.stringify({ days: [] }) } }] }), /unreadable plan page/],
     [() => new Response("a secret server message", { status: 500 }), /HTTP 500/]
   ]) {
     const analysis = mockAnalysis(answer);

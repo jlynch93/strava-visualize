@@ -59,6 +59,10 @@ body:not(.has-history) .exploration { display: none; }
 .plan-import-day input, .plan-import-day select { width: 100%; min-height: 38px; font-size: .85rem; }
 .plan-import-remove { min-height: 38px; font-size: .8rem; }
 .plan-import-week-issues { padding: 0 12px 10px; }
+.plan-import-existing { margin: 10px 0; padding: 8px 12px 10px; border: 1px solid var(--rule); border-radius: 8px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .88rem; }
+.plan-import-existing[hidden] { display: none; }
+.plan-import-existing label { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.plan-import-existing-note { grid-column: 1 / -1; margin: 0; font-size: .8rem; color: var(--ink-soft); }
 .plan-import-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .plan-import-actions button { margin: 4px 0 0; }
 @media (max-width: 700px) {
